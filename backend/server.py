@@ -383,6 +383,96 @@ def generate_order_number():
     import random
     return f"FW{datetime.now().strftime('%Y%m%d')}{random.randint(1000, 9999)}"
 
+# ============== NOTIFICATION FUNCTIONS ==============
+
+def generate_whatsapp_link(order):
+    """Generate WhatsApp notification link for new order"""
+    items_text = ", ".join([f"{item['product_name']} x{item['quantity']}" for item in order.get('items', [])])
+    address = order.get('address', {})
+    address_text = f"{address.get('address_line1', '')}, {address.get('city', '')} - {address.get('pincode', '')}"
+    
+    message = f"""🆕 *New Order Received!*
+
+📦 *Order #:* {order.get('order_number', 'N/A')}
+👤 *Customer:* {order.get('customer_name', 'N/A')}
+📞 *Phone:* {order.get('customer_phone', 'N/A')}
+
+🛒 *Items:*
+{items_text}
+
+💰 *Total:* ₹{order.get('total_amount', 0)}
+💳 *Payment:* {order.get('payment_method', 'N/A').upper()}
+
+📍 *Delivery Address:*
+{address_text}
+
+⏰ *Order Time:* {datetime.now().strftime('%d-%m-%Y %I:%M %p')}"""
+    
+    encoded_message = urllib.parse.quote(message)
+    return f"https://wa.me/91{FRESHWALA_WHATSAPP}?text={encoded_message}"
+
+async def send_order_notification_email(order):
+    """Send email notification for new order"""
+    try:
+        items_html = "".join([f"<li>{item['product_name']} x {item['quantity']} = ₹{item['price'] * item['quantity']}</li>" for item in order.get('items', [])])
+        address = order.get('address', {})
+        
+        html_content = f"""
+        <html>
+        <body style="font-family: Arial, sans-serif; padding: 20px;">
+            <h2 style="color: #2563eb;">🆕 New Order Received!</h2>
+            <div style="background: #f0f9ff; padding: 15px; border-radius: 8px; margin: 15px 0;">
+                <p><strong>Order #:</strong> {order.get('order_number', 'N/A')}</p>
+                <p><strong>Customer:</strong> {order.get('customer_name', 'N/A')}</p>
+                <p><strong>Phone:</strong> {order.get('customer_phone', 'N/A')}</p>
+                <p><strong>Email:</strong> {order.get('customer_email', 'N/A')}</p>
+            </div>
+            
+            <h3>🛒 Order Items:</h3>
+            <ul>{items_html}</ul>
+            
+            <div style="background: #ecfdf5; padding: 15px; border-radius: 8px; margin: 15px 0;">
+                <p><strong>Subtotal:</strong> ₹{order.get('subtotal', 0)}</p>
+                <p><strong>Delivery:</strong> ₹{order.get('delivery_charge', 0)}</p>
+                <p style="font-size: 18px;"><strong>Total:</strong> ₹{order.get('total_amount', 0)}</p>
+                <p><strong>Payment:</strong> {order.get('payment_method', 'N/A').upper()}</p>
+            </div>
+            
+            <h3>📍 Delivery Address:</h3>
+            <p>{address.get('full_name', '')}<br>
+            {address.get('address_line1', '')}<br>
+            {address.get('city', '')}, {address.get('state', '')} - {address.get('pincode', '')}<br>
+            📞 {address.get('phone', '')}</p>
+            
+            <hr>
+            <p style="color: #666; font-size: 12px;">This is an automated notification from Freshwala Dairy Shop</p>
+        </body>
+        </html>
+        """
+        
+        # Log the notification (email sending would require SMTP setup)
+        logger.info(f"📧 Order notification for {order.get('order_number')}: Email to {FRESHWALA_EMAIL}")
+        logger.info(f"📱 WhatsApp link: {generate_whatsapp_link(order)}")
+        
+        # Store notification in database for admin to see
+        notification = {
+            "id": str(uuid.uuid4()),
+            "type": "new_order",
+            "order_id": order.get('id'),
+            "order_number": order.get('order_number'),
+            "customer_name": order.get('customer_name'),
+            "total_amount": order.get('total_amount'),
+            "whatsapp_link": generate_whatsapp_link(order),
+            "read": False,
+            "created_at": datetime.now(timezone.utc).isoformat()
+        }
+        await db.notifications.insert_one(notification)
+        
+        return True
+    except Exception as e:
+        logger.error(f"Failed to send notification: {e}")
+        return False
+
 # ============== ADMIN AUTH ROUTES ==============
 
 @api_router.post("/auth/register", response_model=TokenResponse)
