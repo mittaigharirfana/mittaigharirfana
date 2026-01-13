@@ -1105,8 +1105,9 @@ const ShopCheckoutPage = () => {
   };
 
   const subtotal = cart.items?.reduce((sum, item) => sum + (item.price * item.quantity), 0) || 0;
-  const deliveryCharge = subtotal >= 500 ? 0 : 30;
+  const deliveryCharge = 15; // Fixed ₹15 delivery within 2-3 km
   const total = subtotal + deliveryCharge;
+  const minOrder = 100;
 
   if (!customer) return <Navigate to="/shop/login" />;
   if (cart.items?.length === 0) return <Navigate to="/shop/cart" />;
