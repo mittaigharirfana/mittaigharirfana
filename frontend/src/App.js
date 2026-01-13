@@ -666,6 +666,16 @@ const ShopHeader = () => {
 
   return (
     <header className="bg-white shadow-sm sticky top-0 z-50">
+      {/* Top bar with contact */}
+      <div className="bg-blue-600 text-white text-sm py-1">
+        <div className="max-w-7xl mx-auto px-4 flex justify-between items-center">
+          <span>🥛 Fresh Dairy Delivered Daily in Hyderabad</span>
+          <div className="flex items-center gap-4">
+            <a href="tel:8125995777" className="hover:underline">📞 8125995777</a>
+            <a href="https://wa.me/918978152777" target="_blank" rel="noreferrer" className="hover:underline">💬 WhatsApp</a>
+          </div>
+        </div>
+      </div>
       <div className="max-w-7xl mx-auto px-4 py-3">
         <div className="flex items-center justify-between">
           <Link to="/shop" className="flex items-center gap-2">
