@@ -1304,19 +1304,341 @@ const ShopOrdersPage = () => {
 
 // Shop Subscriptions Page
 const ShopSubscriptionsPage = () => {
-  const { customer } = useCustomerAuth();
+  const { customer, getAuthHeaders } = useCustomerAuth();
   const navigate = useNavigate();
+  const [showForm, setShowForm] = useState(false);
+  const [addresses, setAddresses] = useState([]);
+  const [subscriptions, setSubscriptions] = useState([]);
+  const [loading, setLoading] = useState(false);
+  
+  // Subscription form state
+  const [subForm, setSubForm] = useState({
+    milkType: 'buffalo',
+    quantity: '1',
+    frequency: 'daily',
+    customDays: [],
+    addressId: '',
+    startDate: '',
+    paymentMethod: 'cod'
+  });
+
+  const milkPricePerLiter = 100; // ₹100 per liter for both types
+  const quantities = ['0.5', '1', '1.5', '2', '2.5', '3', '4', '5'];
+  const frequencies = [
+    { value: 'daily', label: 'Daily', description: 'Every day' },
+    { value: 'alternate', label: 'Alternate Days', description: 'Mon, Wed, Fri, Sun' },
+    { value: 'weekly', label: 'Weekly', description: 'Once a week' },
+    { value: 'custom', label: 'Custom Days', description: 'Choose specific days' }
+  ];
+  const weekDays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+  useEffect(() => {
+    if (customer) {
+      fetchAddresses();
+      fetchSubscriptions();
+    }
+  }, [customer]);
+
+  const fetchAddresses = async () => {
+    try {
+      const res = await axios.get(`${SHOP_API}/addresses`, getAuthHeaders());
+      setAddresses(res.data);
+      if (res.data.length > 0) {
+        const defaultAddr = res.data.find(a => a.is_default) || res.data[0];
+        setSubForm(prev => ({ ...prev, addressId: defaultAddr.id }));
+      }
+    } catch(e) {}
+  };
+
+  const fetchSubscriptions = async () => {
+    try {
+      const res = await axios.get(`${SHOP_API}/subscriptions`, getAuthHeaders());
+      setSubscriptions(res.data);
+    } catch(e) {}
+  };
+
+  const toggleDay = (day) => {
+    setSubForm(prev => ({
+      ...prev,
+      customDays: prev.customDays.includes(day) 
+        ? prev.customDays.filter(d => d !== day)
+        : [...prev.customDays, day]
+    }));
+  };
+
+  const calculatePrice = () => {
+    const qty = parseFloat(subForm.quantity);
+    const pricePerDelivery = qty * milkPricePerLiter;
+    
+    let deliveriesPerMonth = 30;
+    if (subForm.frequency === 'alternate') deliveriesPerMonth = 15;
+    else if (subForm.frequency === 'weekly') deliveriesPerMonth = 4;
+    else if (subForm.frequency === 'custom') deliveriesPerMonth = subForm.customDays.length * 4;
+    
+    return {
+      perDelivery: pricePerDelivery,
+      monthly: pricePerDelivery * deliveriesPerMonth,
+      deliveriesPerMonth
+    };
+  };
+
+  const handleSubscribe = async () => {
+    if (!customer) { navigate('/shop/login'); return; }
+    if (!subForm.addressId) { toast.error('Please select a delivery address'); return; }
+    if (!subForm.startDate) { toast.error('Please select a start date'); return; }
+    if (subForm.frequency === 'custom' && subForm.customDays.length === 0) {
+      toast.error('Please select at least one delivery day'); return;
+    }
+
+    setLoading(true);
+    try {
+      // Find product ID for selected milk type
+      const productsRes = await axios.get(`${SHOP_API}/products`);
+      const milkProduct = productsRes.data.find(p => 
+        p.name.toLowerCase().includes(subForm.milkType) && p.category === 'Milk'
+      );
+      
+      if (!milkProduct) { toast.error('Product not found'); return; }
+
+      await axios.post(`${SHOP_API}/subscriptions`, {
+        product_id: milkProduct.id,
+        quantity: parseFloat(subForm.quantity),
+        frequency: subForm.frequency === 'custom' ? `custom:${subForm.customDays.join(',')}` : subForm.frequency,
+        address_id: subForm.addressId,
+        start_date: subForm.startDate,
+        payment_method: subForm.paymentMethod
+      }, getAuthHeaders());
+
+      toast.success('Subscription created successfully! 🎉');
+      setShowForm(false);
+      fetchSubscriptions();
+    } catch(e) {
+      toast.error(e.response?.data?.detail || 'Failed to create subscription');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const price = calculatePrice();
   
   return (
     <ShopLayout>
       <div className="max-w-6xl mx-auto px-4 py-8">
         <div className="text-center mb-10">
           <h1 className="text-3xl font-bold text-gray-800 mb-2">🥛 Freshwala Milk Subscriptions</h1>
-          <p className="text-gray-600">Fresh Buffalo & Cow Milk delivered to your doorstep daily</p>
+          <p className="text-gray-600">Fresh Buffalo & Cow Milk delivered to your doorstep</p>
+          <p className="text-blue-600 font-medium mt-2">📞 Contact: 9876543210 | WhatsApp: 9876543210</p>
         </div>
-        
-        {/* Daily Milk Plans */}
-        <h2 className="text-xl font-bold text-gray-700 mb-4">Daily Milk Delivery Plans</h2>
+
+        {/* Create Subscription Button */}
+        {customer && !showForm && (
+          <div className="text-center mb-8">
+            <Button size="lg" className="bg-blue-600 hover:bg-blue-700" onClick={() => setShowForm(true)}>
+              <Plus className="w-5 h-5 mr-2" /> Create Custom Subscription
+            </Button>
+          </div>
+        )}
+
+        {/* Subscription Form */}
+        {showForm && customer && (
+          <Card className="mb-8 border-2 border-blue-200">
+            <CardHeader className="bg-gradient-to-r from-blue-50 to-cyan-50">
+              <CardTitle className="flex items-center gap-2">
+                <Package className="w-5 h-5" /> Create Your Milk Subscription
+              </CardTitle>
+              <CardDescription>Customize your daily milk delivery</CardDescription>
+            </CardHeader>
+            <CardContent className="p-6 space-y-6">
+              {/* Milk Type */}
+              <div className="space-y-2">
+                <Label className="text-base font-semibold">1. Select Milk Type</Label>
+                <div className="grid grid-cols-2 gap-4">
+                  <div 
+                    className={`p-4 border-2 rounded-lg cursor-pointer transition-all ${subForm.milkType === 'buffalo' ? 'border-blue-500 bg-blue-50' : 'border-gray-200 hover:border-blue-300'}`}
+                    onClick={() => setSubForm({...subForm, milkType: 'buffalo'})}
+                  >
+                    <div className="text-3xl mb-2">🐃</div>
+                    <h3 className="font-semibold">Buffalo Milk</h3>
+                    <p className="text-blue-600 font-bold">₹100/Liter</p>
+                  </div>
+                  <div 
+                    className={`p-4 border-2 rounded-lg cursor-pointer transition-all ${subForm.milkType === 'cow' ? 'border-blue-500 bg-blue-50' : 'border-gray-200 hover:border-blue-300'}`}
+                    onClick={() => setSubForm({...subForm, milkType: 'cow'})}
+                  >
+                    <div className="text-3xl mb-2">🐄</div>
+                    <h3 className="font-semibold">Cow Milk</h3>
+                    <p className="text-blue-600 font-bold">₹100/Liter</p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Quantity */}
+              <div className="space-y-2">
+                <Label className="text-base font-semibold">2. Select Quantity (per delivery)</Label>
+                <div className="flex flex-wrap gap-2">
+                  {quantities.map(qty => (
+                    <Button
+                      key={qty}
+                      type="button"
+                      variant={subForm.quantity === qty ? 'default' : 'outline'}
+                      className={subForm.quantity === qty ? 'bg-blue-600' : ''}
+                      onClick={() => setSubForm({...subForm, quantity: qty})}
+                    >
+                      {qty}L
+                    </Button>
+                  ))}
+                </div>
+                <p className="text-sm text-gray-500">Price: ₹{parseFloat(subForm.quantity) * milkPricePerLiter} per delivery</p>
+              </div>
+
+              {/* Frequency */}
+              <div className="space-y-2">
+                <Label className="text-base font-semibold">3. Delivery Frequency</Label>
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                  {frequencies.map(freq => (
+                    <div
+                      key={freq.value}
+                      className={`p-3 border-2 rounded-lg cursor-pointer text-center transition-all ${subForm.frequency === freq.value ? 'border-blue-500 bg-blue-50' : 'border-gray-200 hover:border-blue-300'}`}
+                      onClick={() => setSubForm({...subForm, frequency: freq.value})}
+                    >
+                      <p className="font-semibold">{freq.label}</p>
+                      <p className="text-xs text-gray-500">{freq.description}</p>
+                    </div>
+                  ))}
+                </div>
+                
+                {/* Custom Days Selection */}
+                {subForm.frequency === 'custom' && (
+                  <div className="mt-3 p-3 bg-gray-50 rounded-lg">
+                    <p className="text-sm font-medium mb-2">Select delivery days:</p>
+                    <div className="flex flex-wrap gap-2">
+                      {weekDays.map(day => (
+                        <Button
+                          key={day}
+                          type="button"
+                          size="sm"
+                          variant={subForm.customDays.includes(day) ? 'default' : 'outline'}
+                          className={subForm.customDays.includes(day) ? 'bg-blue-600' : ''}
+                          onClick={() => toggleDay(day)}
+                        >
+                          {day}
+                        </Button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Start Date */}
+              <div className="space-y-2">
+                <Label className="text-base font-semibold">4. Start Date</Label>
+                <Input 
+                  type="date" 
+                  value={subForm.startDate} 
+                  onChange={(e) => setSubForm({...subForm, startDate: e.target.value})}
+                  min={new Date().toISOString().split('T')[0]}
+                  className="max-w-xs"
+                />
+              </div>
+
+              {/* Delivery Address */}
+              <div className="space-y-2">
+                <Label className="text-base font-semibold">5. Delivery Address</Label>
+                {addresses.length === 0 ? (
+                  <div className="p-4 bg-yellow-50 rounded-lg">
+                    <p className="text-yellow-800">No saved addresses. Please add an address first.</p>
+                    <Button variant="link" className="p-0 text-blue-600" onClick={() => navigate('/shop/account')}>
+                      Add Address →
+                    </Button>
+                  </div>
+                ) : (
+                  <Select value={subForm.addressId} onValueChange={(v) => setSubForm({...subForm, addressId: v})}>
+                    <SelectTrigger><SelectValue placeholder="Select address" /></SelectTrigger>
+                    <SelectContent>
+                      {addresses.map(addr => (
+                        <SelectItem key={addr.id} value={addr.id}>
+                          {addr.label} - {addr.address_line1}, {addr.city}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                )}
+              </div>
+
+              {/* Payment Method */}
+              <div className="space-y-2">
+                <Label className="text-base font-semibold">6. Payment Method</Label>
+                <div className="flex gap-4">
+                  <div
+                    className={`p-3 border-2 rounded-lg cursor-pointer flex-1 ${subForm.paymentMethod === 'cod' ? 'border-blue-500 bg-blue-50' : 'border-gray-200'}`}
+                    onClick={() => setSubForm({...subForm, paymentMethod: 'cod'})}
+                  >
+                    <p className="font-medium">💵 Cash on Delivery</p>
+                    <p className="text-xs text-gray-500">Pay monthly to delivery person</p>
+                  </div>
+                  <div
+                    className={`p-3 border-2 rounded-lg cursor-pointer flex-1 ${subForm.paymentMethod === 'razorpay' ? 'border-blue-500 bg-blue-50' : 'border-gray-200'}`}
+                    onClick={() => setSubForm({...subForm, paymentMethod: 'razorpay'})}
+                  >
+                    <p className="font-medium">💳 Pay Online</p>
+                    <p className="text-xs text-gray-500">Monthly auto-debit</p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Price Summary */}
+              <div className="p-4 bg-gradient-to-r from-blue-50 to-cyan-50 rounded-lg">
+                <h3 className="font-semibold mb-2">📋 Subscription Summary</h3>
+                <div className="grid grid-cols-2 gap-2 text-sm">
+                  <span>Milk Type:</span>
+                  <span className="font-medium capitalize">{subForm.milkType} Milk</span>
+                  <span>Quantity:</span>
+                  <span className="font-medium">{subForm.quantity} Liters</span>
+                  <span>Frequency:</span>
+                  <span className="font-medium capitalize">{subForm.frequency === 'custom' ? `Custom (${subForm.customDays.length} days/week)` : subForm.frequency}</span>
+                  <span>Per Delivery:</span>
+                  <span className="font-medium">₹{price.perDelivery}</span>
+                  <span className="text-base font-semibold">Est. Monthly:</span>
+                  <span className="text-base font-bold text-blue-600">₹{price.monthly}</span>
+                </div>
+              </div>
+            </CardContent>
+            <CardFooter className="flex gap-3">
+              <Button variant="outline" onClick={() => setShowForm(false)}>Cancel</Button>
+              <Button className="flex-1 bg-blue-600 hover:bg-blue-700" onClick={handleSubscribe} disabled={loading}>
+                {loading ? 'Creating...' : 'Start Subscription'} 🚀
+              </Button>
+            </CardFooter>
+          </Card>
+        )}
+
+        {/* My Active Subscriptions */}
+        {customer && subscriptions.length > 0 && (
+          <div className="mb-8">
+            <h2 className="text-xl font-bold text-gray-700 mb-4">My Subscriptions</h2>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {subscriptions.map(sub => (
+                <Card key={sub.id} className={sub.status === 'active' ? 'border-green-200' : 'border-gray-200'}>
+                  <CardContent className="p-4">
+                    <div className="flex justify-between items-start">
+                      <div>
+                        <h3 className="font-semibold">{sub.product_name}</h3>
+                        <p className="text-sm text-gray-600">{sub.quantity}L - {sub.frequency}</p>
+                        <p className="text-sm text-gray-500">₹{sub.price_per_unit * sub.quantity}/delivery</p>
+                      </div>
+                      <Badge className={sub.status === 'active' ? 'bg-green-500' : sub.status === 'paused' ? 'bg-yellow-500' : 'bg-gray-500'}>
+                        {sub.status}
+                      </Badge>
+                    </div>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Quick Plans */}
+        <h2 className="text-xl font-bold text-gray-700 mb-4">Popular Plans</h2>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-12">
           {/* Buffalo Milk - 1L Daily */}
           <Card className="border-2 border-blue-200 hover:shadow-lg transition-shadow">
