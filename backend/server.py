@@ -1130,7 +1130,10 @@ async def create_order(
             )
         subtotal += item['price'] * item['quantity']
     
-    delivery_charge = 0 if subtotal >= 500 else 30
+    # Minimum order ₹100, Delivery fee ₹15 (within 2-3 km)
+    if subtotal < 100:
+        raise HTTPException(status_code=400, detail="Minimum order amount is ₹100")
+    delivery_charge = 15  # Fixed delivery fee within 2-3 km
     total_amount = subtotal + delivery_charge
     
     order = CustomerOrder(
