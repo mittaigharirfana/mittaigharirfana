@@ -1135,10 +1135,16 @@ async def create_order(
         raise HTTPException(status_code=400, detail="Minimum order amount is ₹100")
     
     # Calculate delivery fee based on location
-    # Local (within 2-3 km): ₹15
+    # Local (Hyderabad area within 2-3 km): ₹15
     # Out of city: Weight-based (₹100 per kg for heavy items like ghee)
     city = address.get('city', '').lower()
-    local_cities = ['hyderabad', 'secunderabad', 'rangareddy', 'medchal']  # Add your local cities
+    pincode = address.get('pincode', '')
+    
+    # Hyderabad area pincodes and cities
+    local_cities = ['hyderabad', 'secunderabad', 'rangareddy', 'medchal', 'shamshabad', 'kukatpally', 'gachibowli', 'madhapur', 'kondapur', 'miyapur', 'ameerpet', 'begumpet', 'jubilee hills', 'banjara hills', 'hitech city']
+    hyderabad_pincodes = ['500', '501', '502', '503']  # Hyderabad area pincode prefixes
+    
+    is_local = any(local in city for local in local_cities) or any(pincode.startswith(prefix) for prefix in hyderabad_pincodes)
     
     if any(local in city for local in local_cities):
         delivery_charge = 15  # Local delivery ₹15
