@@ -12,6 +12,7 @@ import uuid
 from datetime import datetime, timezone, timedelta
 import jwt
 import bcrypt
+import razorpay
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
@@ -26,18 +27,24 @@ SECRET_KEY = os.environ.get('JWT_SECRET', 'freshwala-secret-key-2024')
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_HOURS = 24
 
+# Razorpay Configuration
+razorpay_client = razorpay.Client(
+    auth=(os.environ.get('RAZORPAY_KEY_ID', ''), os.environ.get('RAZORPAY_KEY_SECRET', ''))
+)
+
 # Create the main app
 app = FastAPI(title="Freshwala Inventory Management System")
 
-# Create a router with the /api prefix
+# Create routers
 api_router = APIRouter(prefix="/api")
+shop_router = APIRouter(prefix="/api/shop")
 
 # Security
 security = HTTPBearer()
 
 # ============== MODELS ==============
 
-# User Models
+# User Models (Admin)
 class UserCreate(BaseModel):
     name: str
     email: EmailStr
@@ -59,16 +66,121 @@ class TokenResponse(BaseModel):
     token_type: str = "bearer"
     user: User
 
+# Customer Models
+class CustomerCreate(BaseModel):
+    name: str
+    email: EmailStr
+    password: str
+    phone: str
+
+class Customer(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    name: str
+    email: EmailStr
+    phone: str
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+class CustomerTokenResponse(BaseModel):
+    access_token: str
+    token_type: str = "bearer"
+    customer: Customer
+
+# Address Models
+class AddressCreate(BaseModel):
+    label: str  # Home, Office, etc.
+    full_name: str
+    phone: str
+    address_line1: str
+    address_line2: Optional[str] = None
+    city: str
+    state: str
+    pincode: str
+    is_default: bool = False
+
+class Address(AddressCreate):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    customer_id: str
+
+# Cart Models
+class CartItem(BaseModel):
+    product_id: str
+    product_name: str
+    quantity: float
+    price: float
+    image_url: Optional[str] = None
+
+class Cart(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    customer_id: str
+    items: List[CartItem] = []
+    updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+# Customer Order Models
+class CustomerOrderCreate(BaseModel):
+    address_id: str
+    payment_method: str  # "cod" or "razorpay"
+    notes: Optional[str] = None
+
+class CustomerOrder(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    order_number: str
+    customer_id: str
+    customer_name: str
+    customer_email: str
+    customer_phone: str
+    items: List[CartItem]
+    subtotal: float
+    delivery_charge: float = 0
+    total_amount: float
+    address: dict
+    payment_method: str
+    payment_status: str = "pending"  # pending, paid, failed
+    razorpay_order_id: Optional[str] = None
+    razorpay_payment_id: Optional[str] = None
+    order_status: str = "placed"  # placed, confirmed, preparing, out_for_delivery, delivered, cancelled
+    notes: Optional[str] = None
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+# Subscription Models
+class SubscriptionPlanCreate(BaseModel):
+    product_id: str
+    quantity: float
+    frequency: str  # daily, alternate_days, weekly
+    address_id: str
+    start_date: str
+    payment_method: str
+
+class SubscriptionPlan(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    customer_id: str
+    product_id: str
+    product_name: str
+    quantity: float
+    price_per_unit: float
+    frequency: str
+    address: dict
+    start_date: str
+    next_delivery: str
+    payment_method: str
+    status: str = "active"  # active, paused, cancelled
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
 # Product Models
 class ProductBase(BaseModel):
     name: str
-    category: str  # Milk, Curd, Ghee, Paneer, Pickles
-    unit: str  # liters, kg, pieces
+    category: str
+    unit: str
     price: float
     cost_price: float
     stock_quantity: float = 0
     low_stock_threshold: float = 10
     description: Optional[str] = None
+    image_url: Optional[str] = None
 
 class ProductCreate(ProductBase):
     pass
@@ -82,6 +194,7 @@ class ProductUpdate(BaseModel):
     stock_quantity: Optional[float] = None
     low_stock_threshold: Optional[float] = None
     description: Optional[str] = None
+    image_url: Optional[str] = None
 
 class Product(ProductBase):
     model_config = ConfigDict(extra="ignore")
@@ -96,7 +209,7 @@ class SupplierBase(BaseModel):
     phone: str
     email: Optional[EmailStr] = None
     address: str
-    products_supplied: List[str] = []  # Product categories
+    products_supplied: List[str] = []
 
 class SupplierCreate(SupplierBase):
     pass
@@ -150,7 +263,7 @@ class SaleItem(BaseModel):
     profit: float
 
 class SaleCreate(BaseModel):
-    items: List[dict]  # Will be processed to SaleItem
+    items: List[dict]
     customer_name: Optional[str] = None
     notes: Optional[str] = None
 
@@ -162,6 +275,8 @@ class Sale(BaseModel):
     total_profit: float
     customer_name: Optional[str] = None
     notes: Optional[str] = None
+    source: str = "admin"  # admin or shop
+    customer_order_id: Optional[str] = None
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
 # Alert Models
@@ -184,11 +299,12 @@ def hash_password(password: str) -> str:
 def verify_password(password: str, hashed: str) -> bool:
     return bcrypt.checkpw(password.encode('utf-8'), hashed.encode('utf-8'))
 
-def create_access_token(user_id: str, email: str) -> str:
+def create_access_token(user_id: str, email: str, user_type: str = "admin") -> str:
     expire = datetime.now(timezone.utc) + timedelta(hours=ACCESS_TOKEN_EXPIRE_HOURS)
     payload = {
         "user_id": user_id,
         "email": email,
+        "user_type": user_type,
         "exp": expire
     }
     return jwt.encode(payload, SECRET_KEY, algorithm=ALGORITHM)
@@ -198,21 +314,41 @@ async def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(s
         token = credentials.credentials
         payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
         user_id = payload.get("user_id")
+        user_type = payload.get("user_type", "admin")
         if user_id is None:
             raise HTTPException(status_code=401, detail="Invalid token")
-        user = await db.users.find_one({"id": user_id}, {"_id": 0})
+        if user_type == "customer":
+            user = await db.customers.find_one({"id": user_id}, {"_id": 0})
+        else:
+            user = await db.users.find_one({"id": user_id}, {"_id": 0})
         if user is None:
             raise HTTPException(status_code=401, detail="User not found")
+        user['user_type'] = user_type
         return user
     except jwt.ExpiredSignatureError:
         raise HTTPException(status_code=401, detail="Token expired")
     except jwt.InvalidTokenError:
         raise HTTPException(status_code=401, detail="Invalid token")
 
+async def get_current_customer(credentials: HTTPAuthorizationCredentials = Depends(security)):
+    try:
+        token = credentials.credentials
+        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
+        user_id = payload.get("user_id")
+        user_type = payload.get("user_type")
+        if user_id is None or user_type != "customer":
+            raise HTTPException(status_code=401, detail="Invalid token")
+        customer = await db.customers.find_one({"id": user_id}, {"_id": 0})
+        if customer is None:
+            raise HTTPException(status_code=401, detail="Customer not found")
+        return customer
+    except jwt.ExpiredSignatureError:
+        raise HTTPException(status_code=401, detail="Token expired")
+    except jwt.InvalidTokenError:
+        raise HTTPException(status_code=401, detail="Invalid token")
+
 async def check_and_create_low_stock_alert(product: dict):
-    """Check if product is low on stock and create alert if needed"""
     if product['stock_quantity'] <= product['low_stock_threshold']:
-        # Check if unresolved alert already exists
         existing = await db.alerts.find_one({
             "product_id": product['id'],
             "resolved": False
@@ -229,17 +365,19 @@ async def check_and_create_low_stock_alert(product: dict):
             await db.alerts.insert_one(alert_dict)
 
 async def resolve_low_stock_alert(product_id: str):
-    """Resolve alert if stock is replenished"""
     await db.alerts.update_many(
         {"product_id": product_id, "resolved": False},
         {"$set": {"resolved": True, "resolved_at": datetime.now(timezone.utc).isoformat()}}
     )
 
-# ============== AUTH ROUTES ==============
+def generate_order_number():
+    import random
+    return f"FW{datetime.now().strftime('%Y%m%d')}{random.randint(1000, 9999)}"
+
+# ============== ADMIN AUTH ROUTES ==============
 
 @api_router.post("/auth/register", response_model=TokenResponse)
 async def register(user_data: UserCreate):
-    # Check if email exists
     existing = await db.users.find_one({"email": user_data.email})
     if existing:
         raise HTTPException(status_code=400, detail="Email already registered")
@@ -251,7 +389,7 @@ async def register(user_data: UserCreate):
     
     await db.users.insert_one(user_dict)
     
-    token = create_access_token(user.id, user.email)
+    token = create_access_token(user.id, user.email, "admin")
     return TokenResponse(access_token=token, user=user)
 
 @api_router.post("/auth/login", response_model=TokenResponse)
@@ -260,7 +398,7 @@ async def login(credentials: UserLogin):
     if not user or not verify_password(credentials.password, user.get('password_hash', '')):
         raise HTTPException(status_code=401, detail="Invalid email or password")
     
-    token = create_access_token(user['id'], user['email'])
+    token = create_access_token(user['id'], user['email'], "admin")
     user_obj = User(id=user['id'], name=user['name'], email=user['email'])
     return TokenResponse(access_token=token, user=user_obj)
 
@@ -317,7 +455,6 @@ async def update_product(
     
     updated_product = await db.products.find_one({"id": product_id}, {"_id": 0})
     
-    # Check stock alerts
     if updated_product['stock_quantity'] > updated_product['low_stock_threshold']:
         await resolve_low_stock_alert(product_id)
     else:
@@ -398,13 +535,11 @@ async def create_purchase(purchase_data: PurchaseCreate, current_user: dict = De
     purchase_dict = purchase.model_dump()
     purchase_dict['created_at'] = purchase_dict['created_at'].isoformat()
     
-    # Update product stock
     for item in purchase_data.items:
         await db.products.update_one(
             {"id": item.product_id},
             {"$inc": {"stock_quantity": item.quantity}}
         )
-        # Check if alert should be resolved
         product = await db.products.find_one({"id": item.product_id}, {"_id": 0})
         if product and product['stock_quantity'] > product['low_stock_threshold']:
             await resolve_low_stock_alert(item.product_id)
@@ -446,7 +581,6 @@ async def create_sale(sale_data: SaleCreate, current_user: dict = Depends(get_cu
     total_profit = 0
     
     for item in sale_data.items:
-        # Get product details
         product = await db.products.find_one({"id": item['product_id']}, {"_id": 0})
         if not product:
             raise HTTPException(status_code=404, detail=f"Product {item['product_id']} not found")
@@ -473,14 +607,12 @@ async def create_sale(sale_data: SaleCreate, current_user: dict = Depends(get_cu
         total_amount += item_total
         total_profit += item_profit
         
-        # Deduct stock
         new_stock = product['stock_quantity'] - item['quantity']
         await db.products.update_one(
             {"id": item['product_id']},
             {"$set": {"stock_quantity": new_stock, "updated_at": datetime.now(timezone.utc).isoformat()}}
         )
         
-        # Check for low stock alert
         if new_stock <= product['low_stock_threshold']:
             await check_and_create_low_stock_alert({**product, 'stock_quantity': new_stock})
     
@@ -551,24 +683,22 @@ async def resolve_alert(alert_id: str, current_user: dict = Depends(get_current_
 
 @api_router.get("/dashboard/stats")
 async def get_dashboard_stats(current_user: dict = Depends(get_current_user)):
-    # Total products
     total_products = await db.products.count_documents({})
     
-    # Low stock products
     products = await db.products.find({}, {"_id": 0}).to_list(1000)
     low_stock_count = sum(1 for p in products if p['stock_quantity'] <= p['low_stock_threshold'])
     
-    # Total suppliers
     total_suppliers = await db.suppliers.count_documents({})
     
-    # Total revenue and profit from sales
     sales = await db.sales.find({}, {"_id": 0}).to_list(1000)
     total_revenue = sum(s.get('total_amount', 0) for s in sales)
     total_profit = sum(s.get('total_profit', 0) for s in sales)
     total_sales = len(sales)
     
-    # Stock value
     stock_value = sum(p['stock_quantity'] * p['cost_price'] for p in products)
+    
+    # Customer orders count
+    customer_orders = await db.customer_orders.count_documents({})
     
     return {
         "total_products": total_products,
@@ -577,7 +707,8 @@ async def get_dashboard_stats(current_user: dict = Depends(get_current_user)):
         "total_revenue": round(total_revenue, 2),
         "total_profit": round(total_profit, 2),
         "total_sales": total_sales,
-        "stock_value": round(stock_value, 2)
+        "stock_value": round(stock_value, 2),
+        "customer_orders": customer_orders
     }
 
 @api_router.get("/dashboard/recent-sales")
@@ -610,7 +741,6 @@ async def get_sales_report(
     
     sales = await db.sales.find(query, {"_id": 0}).to_list(1000)
     
-    # Group by date
     daily_sales = {}
     category_sales = {}
     
@@ -622,7 +752,6 @@ async def get_sales_report(
         daily_sales[date]['profit'] += sale.get('total_profit', 0)
         daily_sales[date]['count'] += 1
         
-        # Category breakdown
         for item in sale.get('items', []):
             product = await db.products.find_one({"id": item['product_id']}, {"_id": 0})
             if product:
@@ -656,7 +785,6 @@ async def get_purchases_report(
     
     purchases = await db.purchases.find(query, {"_id": 0}).to_list(1000)
     
-    # Group by date
     daily_purchases = {}
     supplier_purchases = {}
     
@@ -667,7 +795,6 @@ async def get_purchases_report(
         daily_purchases[date]['amount'] += purchase.get('total_amount', 0)
         daily_purchases[date]['count'] += 1
         
-        # Supplier breakdown
         supplier = purchase.get('supplier_name', 'Unknown')
         if supplier not in supplier_purchases:
             supplier_purchases[supplier] = 0
@@ -684,7 +811,6 @@ async def get_purchases_report(
 async def get_stock_report(current_user: dict = Depends(get_current_user)):
     products = await db.products.find({}, {"_id": 0}).to_list(1000)
     
-    # Group by category
     category_stock = {}
     for product in products:
         cat = product.get('category', 'Other')
@@ -711,13 +837,547 @@ async def get_stock_report(current_user: dict = Depends(get_current_user)):
         "total_value": round(sum(p['stock_quantity'] * p['cost_price'] for p in products), 2)
     }
 
+# ============== CUSTOMER ORDERS (Admin View) ==============
+
+@api_router.get("/customer-orders")
+async def get_customer_orders(
+    status: Optional[str] = None,
+    current_user: dict = Depends(get_current_user)
+):
+    query = {}
+    if status:
+        query["order_status"] = status
+    
+    orders = await db.customer_orders.find(query, {"_id": 0}).sort("created_at", -1).to_list(1000)
+    return orders
+
+@api_router.put("/customer-orders/{order_id}/status")
+async def update_order_status(
+    order_id: str,
+    status: str,
+    current_user: dict = Depends(get_current_user)
+):
+    valid_statuses = ["placed", "confirmed", "preparing", "out_for_delivery", "delivered", "cancelled"]
+    if status not in valid_statuses:
+        raise HTTPException(status_code=400, detail=f"Invalid status. Must be one of: {valid_statuses}")
+    
+    result = await db.customer_orders.update_one(
+        {"id": order_id},
+        {"$set": {"order_status": status}}
+    )
+    if result.matched_count == 0:
+        raise HTTPException(status_code=404, detail="Order not found")
+    return {"message": f"Order status updated to {status}"}
+
+# ==========================================
+# CUSTOMER SHOP API ROUTES
+# ==========================================
+
+# Customer Auth
+@shop_router.post("/auth/register", response_model=CustomerTokenResponse)
+async def customer_register(customer_data: CustomerCreate):
+    existing = await db.customers.find_one({"email": customer_data.email})
+    if existing:
+        raise HTTPException(status_code=400, detail="Email already registered")
+    
+    customer = Customer(
+        name=customer_data.name,
+        email=customer_data.email,
+        phone=customer_data.phone
+    )
+    customer_dict = customer.model_dump()
+    customer_dict['password_hash'] = hash_password(customer_data.password)
+    customer_dict['created_at'] = customer_dict['created_at'].isoformat()
+    
+    await db.customers.insert_one(customer_dict)
+    
+    token = create_access_token(customer.id, customer.email, "customer")
+    return CustomerTokenResponse(access_token=token, customer=customer)
+
+@shop_router.post("/auth/login", response_model=CustomerTokenResponse)
+async def customer_login(credentials: UserLogin):
+    customer = await db.customers.find_one({"email": credentials.email}, {"_id": 0})
+    if not customer or not verify_password(credentials.password, customer.get('password_hash', '')):
+        raise HTTPException(status_code=401, detail="Invalid email or password")
+    
+    token = create_access_token(customer['id'], customer['email'], "customer")
+    customer_obj = Customer(
+        id=customer['id'],
+        name=customer['name'],
+        email=customer['email'],
+        phone=customer['phone']
+    )
+    return CustomerTokenResponse(access_token=token, customer=customer_obj)
+
+@shop_router.get("/auth/me")
+async def get_customer_profile(current_customer: dict = Depends(get_current_customer)):
+    return Customer(**current_customer)
+
+# Products (Public)
+@shop_router.get("/products")
+async def shop_get_products(category: Optional[str] = None):
+    query = {"stock_quantity": {"$gt": 0}}
+    if category:
+        query["category"] = category
+    
+    products = await db.products.find(query, {"_id": 0, "cost_price": 0}).to_list(1000)
+    return products
+
+@shop_router.get("/products/{product_id}")
+async def shop_get_product(product_id: str):
+    product = await db.products.find_one(
+        {"id": product_id, "stock_quantity": {"$gt": 0}},
+        {"_id": 0, "cost_price": 0}
+    )
+    if not product:
+        raise HTTPException(status_code=404, detail="Product not found or out of stock")
+    return product
+
+@shop_router.get("/categories")
+async def shop_get_categories():
+    products = await db.products.find({}, {"category": 1, "_id": 0}).to_list(1000)
+    categories = list(set(p['category'] for p in products))
+    return categories
+
+# Addresses
+@shop_router.get("/addresses")
+async def get_addresses(current_customer: dict = Depends(get_current_customer)):
+    addresses = await db.addresses.find(
+        {"customer_id": current_customer['id']},
+        {"_id": 0}
+    ).to_list(100)
+    return addresses
+
+@shop_router.post("/addresses")
+async def create_address(address_data: AddressCreate, current_customer: dict = Depends(get_current_customer)):
+    address = Address(
+        **address_data.model_dump(),
+        customer_id=current_customer['id']
+    )
+    
+    # If this is default, unset other defaults
+    if address_data.is_default:
+        await db.addresses.update_many(
+            {"customer_id": current_customer['id']},
+            {"$set": {"is_default": False}}
+        )
+    
+    address_dict = address.model_dump()
+    await db.addresses.insert_one(address_dict)
+    return address_dict
+
+@shop_router.put("/addresses/{address_id}")
+async def update_address(
+    address_id: str,
+    address_data: AddressCreate,
+    current_customer: dict = Depends(get_current_customer)
+):
+    if address_data.is_default:
+        await db.addresses.update_many(
+            {"customer_id": current_customer['id']},
+            {"$set": {"is_default": False}}
+        )
+    
+    result = await db.addresses.update_one(
+        {"id": address_id, "customer_id": current_customer['id']},
+        {"$set": address_data.model_dump()}
+    )
+    if result.matched_count == 0:
+        raise HTTPException(status_code=404, detail="Address not found")
+    return {"message": "Address updated"}
+
+@shop_router.delete("/addresses/{address_id}")
+async def delete_address(address_id: str, current_customer: dict = Depends(get_current_customer)):
+    result = await db.addresses.delete_one(
+        {"id": address_id, "customer_id": current_customer['id']}
+    )
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Address not found")
+    return {"message": "Address deleted"}
+
+# Cart
+@shop_router.get("/cart")
+async def get_cart(current_customer: dict = Depends(get_current_customer)):
+    cart = await db.carts.find_one(
+        {"customer_id": current_customer['id']},
+        {"_id": 0}
+    )
+    if not cart:
+        return {"items": [], "total": 0}
+    
+    total = sum(item['price'] * item['quantity'] for item in cart.get('items', []))
+    return {**cart, "total": total}
+
+@shop_router.post("/cart/add")
+async def add_to_cart(
+    product_id: str,
+    quantity: float = 1,
+    current_customer: dict = Depends(get_current_customer)
+):
+    product = await db.products.find_one({"id": product_id}, {"_id": 0})
+    if not product:
+        raise HTTPException(status_code=404, detail="Product not found")
+    
+    if product['stock_quantity'] < quantity:
+        raise HTTPException(status_code=400, detail="Insufficient stock")
+    
+    cart = await db.carts.find_one({"customer_id": current_customer['id']})
+    
+    cart_item = CartItem(
+        product_id=product_id,
+        product_name=product['name'],
+        quantity=quantity,
+        price=product['price'],
+        image_url=product.get('image_url')
+    )
+    
+    if cart:
+        # Check if item already in cart
+        existing_index = None
+        for i, item in enumerate(cart.get('items', [])):
+            if item['product_id'] == product_id:
+                existing_index = i
+                break
+        
+        if existing_index is not None:
+            cart['items'][existing_index]['quantity'] += quantity
+            await db.carts.update_one(
+                {"customer_id": current_customer['id']},
+                {"$set": {"items": cart['items'], "updated_at": datetime.now(timezone.utc).isoformat()}}
+            )
+        else:
+            await db.carts.update_one(
+                {"customer_id": current_customer['id']},
+                {
+                    "$push": {"items": cart_item.model_dump()},
+                    "$set": {"updated_at": datetime.now(timezone.utc).isoformat()}
+                }
+            )
+    else:
+        new_cart = Cart(
+            customer_id=current_customer['id'],
+            items=[cart_item]
+        )
+        cart_dict = new_cart.model_dump()
+        cart_dict['updated_at'] = cart_dict['updated_at'].isoformat()
+        await db.carts.insert_one(cart_dict)
+    
+    return {"message": "Item added to cart"}
+
+@shop_router.put("/cart/update")
+async def update_cart_item(
+    product_id: str,
+    quantity: float,
+    current_customer: dict = Depends(get_current_customer)
+):
+    if quantity <= 0:
+        # Remove item
+        await db.carts.update_one(
+            {"customer_id": current_customer['id']},
+            {"$pull": {"items": {"product_id": product_id}}}
+        )
+    else:
+        product = await db.products.find_one({"id": product_id}, {"_id": 0})
+        if product and product['stock_quantity'] < quantity:
+            raise HTTPException(status_code=400, detail="Insufficient stock")
+        
+        await db.carts.update_one(
+            {"customer_id": current_customer['id'], "items.product_id": product_id},
+            {"$set": {"items.$.quantity": quantity, "updated_at": datetime.now(timezone.utc).isoformat()}}
+        )
+    
+    return {"message": "Cart updated"}
+
+@shop_router.delete("/cart/clear")
+async def clear_cart(current_customer: dict = Depends(get_current_customer)):
+    await db.carts.update_one(
+        {"customer_id": current_customer['id']},
+        {"$set": {"items": [], "updated_at": datetime.now(timezone.utc).isoformat()}}
+    )
+    return {"message": "Cart cleared"}
+
+# Orders
+@shop_router.post("/orders/create")
+async def create_order(
+    order_data: CustomerOrderCreate,
+    current_customer: dict = Depends(get_current_customer)
+):
+    # Get cart
+    cart = await db.carts.find_one({"customer_id": current_customer['id']}, {"_id": 0})
+    if not cart or not cart.get('items'):
+        raise HTTPException(status_code=400, detail="Cart is empty")
+    
+    # Get address
+    address = await db.addresses.find_one(
+        {"id": order_data.address_id, "customer_id": current_customer['id']},
+        {"_id": 0}
+    )
+    if not address:
+        raise HTTPException(status_code=404, detail="Address not found")
+    
+    # Verify stock and calculate total
+    subtotal = 0
+    for item in cart['items']:
+        product = await db.products.find_one({"id": item['product_id']}, {"_id": 0})
+        if not product or product['stock_quantity'] < item['quantity']:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Insufficient stock for {item['product_name']}"
+            )
+        subtotal += item['price'] * item['quantity']
+    
+    delivery_charge = 0 if subtotal >= 500 else 30
+    total_amount = subtotal + delivery_charge
+    
+    order = CustomerOrder(
+        order_number=generate_order_number(),
+        customer_id=current_customer['id'],
+        customer_name=current_customer['name'],
+        customer_email=current_customer['email'],
+        customer_phone=current_customer['phone'],
+        items=cart['items'],
+        subtotal=subtotal,
+        delivery_charge=delivery_charge,
+        total_amount=total_amount,
+        address=address,
+        payment_method=order_data.payment_method,
+        payment_status="pending" if order_data.payment_method == "razorpay" else "cod",
+        notes=order_data.notes
+    )
+    
+    # If Razorpay, create order
+    if order_data.payment_method == "razorpay":
+        try:
+            razorpay_order = razorpay_client.order.create({
+                "amount": int(total_amount * 100),  # Amount in paise
+                "currency": "INR",
+                "receipt": order.order_number,
+                "notes": {
+                    "customer_id": current_customer['id'],
+                    "customer_email": current_customer['email']
+                }
+            })
+            order.razorpay_order_id = razorpay_order['id']
+        except Exception as e:
+            raise HTTPException(status_code=500, detail=f"Failed to create payment order: {str(e)}")
+    
+    order_dict = order.model_dump()
+    order_dict['created_at'] = order_dict['created_at'].isoformat()
+    
+    await db.customer_orders.insert_one(order_dict)
+    
+    # If COD, deduct stock immediately
+    if order_data.payment_method == "cod":
+        await process_order_stock(cart['items'])
+        await db.carts.update_one(
+            {"customer_id": current_customer['id']},
+            {"$set": {"items": []}}
+        )
+    
+    return {
+        "order": order_dict,
+        "razorpay_key": os.environ.get('RAZORPAY_KEY_ID') if order_data.payment_method == "razorpay" else None
+    }
+
+async def process_order_stock(items):
+    """Deduct stock and create sale record"""
+    sale_items = []
+    total_amount = 0
+    total_profit = 0
+    
+    for item in items:
+        product = await db.products.find_one({"id": item['product_id']}, {"_id": 0})
+        if product:
+            # Deduct stock
+            new_stock = product['stock_quantity'] - item['quantity']
+            await db.products.update_one(
+                {"id": item['product_id']},
+                {"$set": {"stock_quantity": new_stock, "updated_at": datetime.now(timezone.utc).isoformat()}}
+            )
+            
+            # Check low stock
+            if new_stock <= product['low_stock_threshold']:
+                await check_and_create_low_stock_alert({**product, 'stock_quantity': new_stock})
+            
+            # Create sale item
+            item_total = item['quantity'] * item['price']
+            item_profit = (item['price'] - product['cost_price']) * item['quantity']
+            
+            sale_items.append(SaleItem(
+                product_id=item['product_id'],
+                product_name=item['product_name'],
+                quantity=item['quantity'],
+                unit_price=item['price'],
+                cost_price=product['cost_price'],
+                total_price=item_total,
+                profit=item_profit
+            ))
+            
+            total_amount += item_total
+            total_profit += item_profit
+    
+    # Create sale record
+    sale = Sale(
+        items=sale_items,
+        total_amount=total_amount,
+        total_profit=total_profit,
+        source="shop"
+    )
+    sale_dict = sale.model_dump()
+    sale_dict['created_at'] = sale_dict['created_at'].isoformat()
+    await db.sales.insert_one(sale_dict)
+
+@shop_router.post("/orders/verify-payment")
+async def verify_payment(
+    razorpay_order_id: str,
+    razorpay_payment_id: str,
+    razorpay_signature: str,
+    current_customer: dict = Depends(get_current_customer)
+):
+    # Verify signature
+    try:
+        razorpay_client.utility.verify_payment_signature({
+            'razorpay_order_id': razorpay_order_id,
+            'razorpay_payment_id': razorpay_payment_id,
+            'razorpay_signature': razorpay_signature
+        })
+    except Exception:
+        raise HTTPException(status_code=400, detail="Payment verification failed")
+    
+    # Update order
+    order = await db.customer_orders.find_one(
+        {"razorpay_order_id": razorpay_order_id},
+        {"_id": 0}
+    )
+    if not order:
+        raise HTTPException(status_code=404, detail="Order not found")
+    
+    await db.customer_orders.update_one(
+        {"razorpay_order_id": razorpay_order_id},
+        {
+            "$set": {
+                "payment_status": "paid",
+                "razorpay_payment_id": razorpay_payment_id,
+                "order_status": "confirmed"
+            }
+        }
+    )
+    
+    # Process stock
+    await process_order_stock(order['items'])
+    
+    # Clear cart
+    await db.carts.update_one(
+        {"customer_id": current_customer['id']},
+        {"$set": {"items": []}}
+    )
+    
+    return {"message": "Payment verified successfully", "order_id": order['id']}
+
+@shop_router.get("/orders")
+async def get_customer_orders(current_customer: dict = Depends(get_current_customer)):
+    orders = await db.customer_orders.find(
+        {"customer_id": current_customer['id']},
+        {"_id": 0}
+    ).sort("created_at", -1).to_list(100)
+    return orders
+
+@shop_router.get("/orders/{order_id}")
+async def get_order_detail(order_id: str, current_customer: dict = Depends(get_current_customer)):
+    order = await db.customer_orders.find_one(
+        {"id": order_id, "customer_id": current_customer['id']},
+        {"_id": 0}
+    )
+    if not order:
+        raise HTTPException(status_code=404, detail="Order not found")
+    return order
+
+# Subscriptions
+@shop_router.get("/subscriptions")
+async def get_subscriptions(current_customer: dict = Depends(get_current_customer)):
+    subscriptions = await db.subscriptions.find(
+        {"customer_id": current_customer['id']},
+        {"_id": 0}
+    ).to_list(100)
+    return subscriptions
+
+@shop_router.post("/subscriptions")
+async def create_subscription(
+    sub_data: SubscriptionPlanCreate,
+    current_customer: dict = Depends(get_current_customer)
+):
+    product = await db.products.find_one({"id": sub_data.product_id}, {"_id": 0})
+    if not product:
+        raise HTTPException(status_code=404, detail="Product not found")
+    
+    address = await db.addresses.find_one(
+        {"id": sub_data.address_id, "customer_id": current_customer['id']},
+        {"_id": 0}
+    )
+    if not address:
+        raise HTTPException(status_code=404, detail="Address not found")
+    
+    subscription = SubscriptionPlan(
+        customer_id=current_customer['id'],
+        product_id=sub_data.product_id,
+        product_name=product['name'],
+        quantity=sub_data.quantity,
+        price_per_unit=product['price'],
+        frequency=sub_data.frequency,
+        address=address,
+        start_date=sub_data.start_date,
+        next_delivery=sub_data.start_date,
+        payment_method=sub_data.payment_method
+    )
+    
+    sub_dict = subscription.model_dump()
+    sub_dict['created_at'] = sub_dict['created_at'].isoformat()
+    
+    await db.subscriptions.insert_one(sub_dict)
+    return sub_dict
+
+@shop_router.put("/subscriptions/{sub_id}/pause")
+async def pause_subscription(sub_id: str, current_customer: dict = Depends(get_current_customer)):
+    result = await db.subscriptions.update_one(
+        {"id": sub_id, "customer_id": current_customer['id']},
+        {"$set": {"status": "paused"}}
+    )
+    if result.matched_count == 0:
+        raise HTTPException(status_code=404, detail="Subscription not found")
+    return {"message": "Subscription paused"}
+
+@shop_router.put("/subscriptions/{sub_id}/resume")
+async def resume_subscription(sub_id: str, current_customer: dict = Depends(get_current_customer)):
+    result = await db.subscriptions.update_one(
+        {"id": sub_id, "customer_id": current_customer['id']},
+        {"$set": {"status": "active"}}
+    )
+    if result.matched_count == 0:
+        raise HTTPException(status_code=404, detail="Subscription not found")
+    return {"message": "Subscription resumed"}
+
+@shop_router.put("/subscriptions/{sub_id}/cancel")
+async def cancel_subscription(sub_id: str, current_customer: dict = Depends(get_current_customer)):
+    result = await db.subscriptions.update_one(
+        {"id": sub_id, "customer_id": current_customer['id']},
+        {"$set": {"status": "cancelled"}}
+    )
+    if result.matched_count == 0:
+        raise HTTPException(status_code=404, detail="Subscription not found")
+    return {"message": "Subscription cancelled"}
+
 # Root endpoint
 @api_router.get("/")
 async def root():
     return {"message": "Freshwala Inventory Management System API"}
 
-# Include the router in the main app
+@shop_router.get("/")
+async def shop_root():
+    return {"message": "Freshwala Dairy Shop API"}
+
+# Include routers
 app.include_router(api_router)
+app.include_router(shop_router)
 
 app.add_middleware(
     CORSMiddleware,
