@@ -7,7 +7,7 @@ from datetime import datetime
 from typing import Dict, Any, Optional
 
 class FreshwalaAPITester:
-    def __init__(self, base_url="https://freshwala-inventory.preview.emergentagent.com"):
+    def __init__(self, base_url="https://dairy-hub-15.preview.emergentagent.com"):
         self.base_url = base_url
         self.api_url = f"{base_url}/api"
         self.token = None
