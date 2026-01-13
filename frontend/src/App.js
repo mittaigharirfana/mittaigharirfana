@@ -736,6 +736,12 @@ const ShopLayout = ({ children }) => (
       <div className="max-w-7xl mx-auto px-4 text-center">
         <p className="text-lg font-semibold mb-2">🥛 Freshwala Dairy</p>
         <p className="text-gray-400">Fresh dairy products delivered to your doorstep</p>
+        <div className="flex justify-center gap-6 mt-4">
+          <a href="tel:8125995777" className="text-blue-400 hover:text-blue-300">📞 8125995777</a>
+          <a href="https://wa.me/918978152777" target="_blank" rel="noreferrer" className="text-green-400 hover:text-green-300">💬 WhatsApp</a>
+          <a href="mailto:info@freshwala.online" className="text-yellow-400 hover:text-yellow-300">✉️ Email</a>
+        </div>
+        <p className="text-gray-500 text-sm mt-2">Hyderabad | info@freshwala.online</p>
         <div className="mt-4">
           <Link to="/login" className="text-blue-400 hover:underline text-sm">Admin Login</Link>
         </div>
