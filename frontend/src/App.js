@@ -1653,130 +1653,6 @@ const ShopSubscriptionsPage = () => {
           </div>
         )}
 
-        {/* Quick Plans */}
-        <h2 className="text-xl font-bold text-gray-700 mb-4">Popular Plans</h2>
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-12">
-          {/* Buffalo Milk - 1L Daily */}
-          <Card className="border-2 border-blue-200 hover:shadow-lg transition-shadow">
-            <CardHeader className="text-center bg-gradient-to-r from-blue-50 to-blue-100">
-              <div className="text-4xl mb-2">🐃</div>
-              <CardTitle>Buffalo Milk</CardTitle>
-              <CardDescription>1 Liter Daily</CardDescription>
-            </CardHeader>
-            <CardContent className="p-6 text-center">
-              <p className="text-3xl font-bold text-blue-600 mb-1">₹100<span className="text-sm text-gray-500">/day</span></p>
-              <p className="text-lg text-gray-600 mb-4">₹3,000/month</p>
-              <ul className="text-sm text-gray-600 space-y-2 text-left">
-                <li className="flex items-center gap-2">✓ Fresh Buffalo Milk</li>
-                <li className="flex items-center gap-2">✓ Delivered by 7 AM</li>
-                <li className="flex items-center gap-2">✓ Pause anytime</li>
-                <li className="flex items-center gap-2">✓ No delivery charge</li>
-              </ul>
-            </CardContent>
-            <CardFooter>
-              <Button className="w-full bg-blue-600 hover:bg-blue-700" onClick={() => customer ? toast.info('Coming soon!') : navigate('/shop/login')}>Subscribe Now</Button>
-            </CardFooter>
-          </Card>
-
-          {/* Cow Milk - 1L Daily */}
-          <Card className="border-2 border-cyan-200 hover:shadow-lg transition-shadow">
-            <CardHeader className="text-center bg-gradient-to-r from-cyan-50 to-cyan-100">
-              <div className="text-4xl mb-2">🐄</div>
-              <CardTitle>Cow Milk</CardTitle>
-              <CardDescription>1 Liter Daily</CardDescription>
-            </CardHeader>
-            <CardContent className="p-6 text-center">
-              <p className="text-3xl font-bold text-cyan-600 mb-1">₹100<span className="text-sm text-gray-500">/day</span></p>
-              <p className="text-lg text-gray-600 mb-4">₹3,000/month</p>
-              <ul className="text-sm text-gray-600 space-y-2 text-left">
-                <li className="flex items-center gap-2">✓ Fresh Cow Milk</li>
-                <li className="flex items-center gap-2">✓ Delivered by 7 AM</li>
-                <li className="flex items-center gap-2">✓ Pause anytime</li>
-                <li className="flex items-center gap-2">✓ No delivery charge</li>
-              </ul>
-            </CardContent>
-            <CardFooter>
-              <Button className="w-full bg-cyan-600 hover:bg-cyan-700" onClick={() => customer ? toast.info('Coming soon!') : navigate('/shop/login')}>Subscribe Now</Button>
-            </CardFooter>
-          </Card>
-
-          {/* Buffalo Milk - 2L Daily */}
-          <Card className="border-2 border-purple-200 hover:shadow-lg transition-shadow">
-            <CardHeader className="text-center bg-gradient-to-r from-purple-50 to-purple-100">
-              <div className="text-4xl mb-2">🐃🐃</div>
-              <CardTitle>Buffalo Milk</CardTitle>
-              <CardDescription>2 Liters Daily</CardDescription>
-            </CardHeader>
-            <CardContent className="p-6 text-center">
-              <p className="text-3xl font-bold text-purple-600 mb-1">₹200<span className="text-sm text-gray-500">/day</span></p>
-              <p className="text-lg text-gray-600 mb-4">₹6,000/month</p>
-              <ul className="text-sm text-gray-600 space-y-2 text-left">
-                <li className="flex items-center gap-2">✓ 2L Fresh Buffalo Milk</li>
-                <li className="flex items-center gap-2">✓ Best for families</li>
-                <li className="flex items-center gap-2">✓ Pause anytime</li>
-                <li className="flex items-center gap-2">✓ No delivery charge</li>
-              </ul>
-            </CardContent>
-            <CardFooter>
-              <Button className="w-full bg-purple-600 hover:bg-purple-700" onClick={() => customer ? toast.info('Coming soon!') : navigate('/shop/login')}>Subscribe Now</Button>
-            </CardFooter>
-          </Card>
-
-          {/* Cow Milk - 2L Daily */}
-          <Card className="border-2 border-green-200 hover:shadow-lg transition-shadow">
-            <CardHeader className="text-center bg-gradient-to-r from-green-50 to-green-100">
-              <div className="text-4xl mb-2">🐄🐄</div>
-              <CardTitle>Cow Milk</CardTitle>
-              <CardDescription>2 Liters Daily</CardDescription>
-            </CardHeader>
-            <CardContent className="p-6 text-center">
-              <p className="text-3xl font-bold text-green-600 mb-1">₹200<span className="text-sm text-gray-500">/day</span></p>
-              <p className="text-lg text-gray-600 mb-4">₹6,000/month</p>
-              <ul className="text-sm text-gray-600 space-y-2 text-left">
-                <li className="flex items-center gap-2">✓ 2L Fresh Cow Milk</li>
-                <li className="flex items-center gap-2">✓ Best for families</li>
-                <li className="flex items-center gap-2">✓ Pause anytime</li>
-                <li className="flex items-center gap-2">✓ No delivery charge</li>
-              </ul>
-            </CardContent>
-            <CardFooter>
-              <Button className="w-full bg-green-600 hover:bg-green-700" onClick={() => customer ? toast.info('Coming soon!') : navigate('/shop/login')}>Subscribe Now</Button>
-            </CardFooter>
-          </Card>
-        </div>
-
-        {/* Weekly Add-ons */}
-        <h2 className="text-xl font-bold text-gray-700 mb-4">Weekly Add-ons with Milk Subscription</h2>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-12">
-          <Card className="border hover:shadow-md transition-shadow">
-            <CardContent className="p-4 flex items-center gap-4">
-              <div className="text-3xl">🥣</div>
-              <div>
-                <h3 className="font-semibold">Pot Curd (1Kg)</h3>
-                <p className="text-blue-600 font-bold">₹120/week</p>
-              </div>
-            </CardContent>
-          </Card>
-          <Card className="border hover:shadow-md transition-shadow">
-            <CardContent className="p-4 flex items-center gap-4">
-              <div className="text-3xl">🧈</div>
-              <div>
-                <h3 className="font-semibold">Fresh Butter (1Kg)</h3>
-                <p className="text-blue-600 font-bold">₹550/week</p>
-              </div>
-            </CardContent>
-          </Card>
-          <Card className="border hover:shadow-md transition-shadow">
-            <CardContent className="p-4 flex items-center gap-4">
-              <div className="text-3xl">🧀</div>
-              <div>
-                <h3 className="font-semibold">Fresh Paneer (1Kg)</h3>
-                <p className="text-blue-600 font-bold">₹480/week</p>
-              </div>
-            </CardContent>
-          </Card>
-        </div>
-
         {/* Price List */}
         <Card className="mb-8">
           <CardHeader className="bg-gray-50">
@@ -1812,7 +1688,7 @@ const ShopSubscriptionsPage = () => {
         {!customer && (
           <Card className="text-center py-8 bg-gradient-to-r from-blue-50 to-cyan-50">
             <CardContent>
-              <p className="text-gray-600 mb-4">Login to start your milk subscription</p>
+              <p className="text-gray-600 mb-4">Login to create your custom milk subscription</p>
               <Link to="/shop/login"><Button className="bg-blue-600 hover:bg-blue-700">Login / Register</Button></Link>
             </CardContent>
           </Card>
@@ -1821,7 +1697,10 @@ const ShopSubscriptionsPage = () => {
         {/* Contact for subscription */}
         <div className="text-center mt-8 p-6 bg-gray-50 rounded-lg">
           <p className="text-gray-600 mb-2">For subscription inquiries, contact us:</p>
-          <p className="text-xl font-bold text-blue-600">📞 Call/WhatsApp: Your Number</p>
+          <div className="flex justify-center gap-6 mt-2">
+            <a href="tel:8125995777" className="text-xl font-bold text-blue-600 hover:underline">📞 8125995777</a>
+            <a href="https://wa.me/918978152777" target="_blank" rel="noreferrer" className="text-xl font-bold text-green-600 hover:underline">💬 WhatsApp</a>
+          </div>
         </div>
       </div>
     </ShopLayout>
