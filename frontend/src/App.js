@@ -1427,7 +1427,7 @@ const ShopSubscriptionsPage = () => {
         <div className="text-center mb-10">
           <h1 className="text-3xl font-bold text-gray-800 mb-2">🥛 Freshwala Milk Subscriptions</h1>
           <p className="text-gray-600">Fresh Buffalo & Cow Milk delivered to your doorstep</p>
-          <p className="text-blue-600 font-medium mt-2">📞 Contact: 9876543210 | WhatsApp: 9876543210</p>
+          <p className="text-blue-600 font-medium mt-2">📞 Contact: 8125995777 | WhatsApp: 8125995777</p>
         </div>
 
         {/* Create Subscription Button */}
