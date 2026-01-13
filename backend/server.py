@@ -964,6 +964,10 @@ async def create_address(address_data: AddressCreate, current_customer: dict = D
     
     address_dict = address.model_dump()
     await db.addresses.insert_one(address_dict)
+    # Return without MongoDB _id
+    del_keys = [k for k in address_dict if k == '_id']
+    for k in del_keys:
+        del address_dict[k]
     return address_dict
 
 @shop_router.put("/addresses/{address_id}")
