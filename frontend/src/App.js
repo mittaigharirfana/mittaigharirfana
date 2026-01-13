@@ -1205,12 +1205,17 @@ const ShopCheckoutPage = () => {
                 ))}
                 <hr />
                 <div className="flex justify-between"><span>Subtotal</span><span>₹{subtotal.toFixed(2)}</span></div>
-                <div className="flex justify-between"><span>Delivery (2-3 km)</span><span>₹{deliveryCharge}</span></div>
+                <div className="flex justify-between">
+                  <span>Delivery</span>
+                  <span>₹{deliveryCharge}</span>
+                </div>
+                <p className="text-xs text-gray-500">Local (2-3km): ₹15 | Out of city: Weight-based</p>
                 <hr />
                 <div className="flex justify-between text-lg font-bold"><span>Total</span><span>₹{total.toFixed(2)}</span></div>
+                {subtotal < minOrder && <p className="text-sm text-red-500">Minimum order: ₹{minOrder}</p>}
               </CardContent>
               <CardFooter>
-                <Button className="w-full bg-blue-600 hover:bg-blue-700" onClick={placeOrder} disabled={loading || !selectedAddress}>
+                <Button className="w-full bg-blue-600 hover:bg-blue-700" onClick={placeOrder} disabled={loading || !selectedAddress || subtotal < minOrder}>
                   {loading ? 'Processing...' : `Place Order - ₹${total.toFixed(2)}`}
                 </Button>
               </CardFooter>
