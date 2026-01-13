@@ -1412,7 +1412,10 @@ async def verify_payment(
         {"$set": {"items": []}}
     )
     
-    return {"message": "Payment verified successfully", "order_id": order['id']}
+    # Send order notification after successful payment
+    await send_order_notification_email(order)
+    
+    return {"message": "Payment verified successfully", "order_id": order['id'], "whatsapp_link": generate_whatsapp_link(order)}
 
 @shop_router.get("/orders")
 async def get_customer_orders(current_customer: dict = Depends(get_current_customer)):
