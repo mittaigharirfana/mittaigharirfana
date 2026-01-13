@@ -13,6 +13,10 @@ from datetime import datetime, timezone, timedelta
 import jwt
 import bcrypt
 import razorpay
+import urllib.parse
+import smtplib
+from email.mime.text import MIMEText
+from email.mime.multipart import MIMEMultipart
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
@@ -26,6 +30,11 @@ db = client[os.environ.get('DB_NAME', 'freshwala_db')]
 SECRET_KEY = os.environ.get('JWT_SECRET', 'freshwala-secret-key-2024')
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_HOURS = 24
+
+# Freshwala Contact Info
+FRESHWALA_PHONE = "8125995777"
+FRESHWALA_WHATSAPP = "8978152777"
+FRESHWALA_EMAIL = "info@freshwala.online"
 
 # Razorpay Configuration
 razorpay_client = razorpay.Client(
