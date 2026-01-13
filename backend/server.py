@@ -1146,7 +1146,7 @@ async def create_order(
     
     is_local = any(local in city for local in local_cities) or any(pincode.startswith(prefix) for prefix in hyderabad_pincodes)
     
-    if any(local in city for local in local_cities):
+    if is_local:
         delivery_charge = 15  # Local delivery ₹15
     else:
         # Out of city - calculate based on weight (₹100 per kg)
