@@ -968,6 +968,36 @@ async def update_order_status(
         raise HTTPException(status_code=404, detail="Order not found")
     return {"message": f"Order status updated to {status}"}
 
+# ============== NOTIFICATIONS (Admin) ==============
+
+@api_router.get("/notifications")
+async def get_notifications(
+    unread_only: bool = False,
+    current_user: dict = Depends(get_current_user)
+):
+    query = {}
+    if unread_only:
+        query["read"] = False
+    
+    notifications = await db.notifications.find(query, {"_id": 0}).sort("created_at", -1).to_list(100)
+    return notifications
+
+@api_router.put("/notifications/{notification_id}/read")
+async def mark_notification_read(
+    notification_id: str,
+    current_user: dict = Depends(get_current_user)
+):
+    await db.notifications.update_one(
+        {"id": notification_id},
+        {"$set": {"read": True}}
+    )
+    return {"message": "Notification marked as read"}
+
+@api_router.get("/notifications/unread-count")
+async def get_unread_count(current_user: dict = Depends(get_current_user)):
+    count = await db.notifications.count_documents({"read": False})
+    return {"count": count}
+
 # ==========================================
 # CUSTOMER SHOP API ROUTES
 # ==========================================
