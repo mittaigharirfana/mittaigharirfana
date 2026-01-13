@@ -1130,10 +1130,32 @@ async def create_order(
             )
         subtotal += item['price'] * item['quantity']
     
-    # Minimum order ₹100, Delivery fee ₹15 (within 2-3 km)
+    # Minimum order ₹100
     if subtotal < 100:
         raise HTTPException(status_code=400, detail="Minimum order amount is ₹100")
-    delivery_charge = 15  # Fixed delivery fee within 2-3 km
+    
+    # Calculate delivery fee based on location
+    # Local (within 2-3 km): ₹15
+    # Out of city: Weight-based (₹100 per kg for heavy items like ghee)
+    city = address.get('city', '').lower()
+    local_cities = ['hyderabad', 'secunderabad', 'rangareddy', 'medchal']  # Add your local cities
+    
+    if any(local in city for local in local_cities):
+        delivery_charge = 15  # Local delivery ₹15
+    else:
+        # Out of city - calculate based on weight (₹100 per kg)
+        total_weight = 0
+        for item in cart['items']:
+            product = await db.products.find_one({"id": item['product_id']}, {"_id": 0})
+            if product:
+                # Estimate weight: 1 unit = 1 kg for ghee/paneer, 1L for milk
+                if product['category'] in ['Ghee', 'Paneer', 'Dairy']:
+                    total_weight += item['quantity'] * 1  # 1 kg per unit
+                else:
+                    total_weight += item['quantity'] * 0.5  # 0.5 kg for milk/curd etc
+        
+        delivery_charge = max(100, int(total_weight * 100))  # Minimum ₹100, ₹100 per kg
+    
     total_amount = subtotal + delivery_charge
     
     order = CustomerOrder(
