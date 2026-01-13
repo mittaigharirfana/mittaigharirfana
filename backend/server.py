@@ -1170,6 +1170,9 @@ async def create_order(
     
     await db.customer_orders.insert_one(order_dict)
     
+    # Remove MongoDB _id from response
+    order_dict.pop('_id', None)
+    
     # If COD, deduct stock immediately
     if order_data.payment_method == "cod":
         await process_order_stock(cart['items'])
