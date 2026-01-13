@@ -1200,7 +1200,7 @@ const ShopCheckoutPage = () => {
                 ))}
                 <hr />
                 <div className="flex justify-between"><span>Subtotal</span><span>₹{subtotal.toFixed(2)}</span></div>
-                <div className="flex justify-between"><span>Delivery</span><span>{deliveryCharge === 0 ? <span className="text-green-600">FREE</span> : `₹${deliveryCharge}`}</span></div>
+                <div className="flex justify-between"><span>Delivery (2-3 km)</span><span>₹{deliveryCharge}</span></div>
                 <hr />
                 <div className="flex justify-between text-lg font-bold"><span>Total</span><span>₹{total.toFixed(2)}</span></div>
               </CardContent>
