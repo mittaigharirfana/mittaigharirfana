@@ -1,0 +1,128 @@
+{
+  "timestamp": "2026-01-13T12:42:53.389597",
+  "total_tests": 20,
+  "passed_tests": 20,
+  "success_rate": 100.0,
+  "results": [
+    {
+      "test": "User Registration",
+      "success": true,
+      "details": "Registered user: test_124252@freshwala.com",
+      "response_data": null
+    },
+    {
+      "test": "Get Current User",
+      "success": true,
+      "details": "User ID: 22f90afc-0c69-481d-b862-09c1e2b1d00c",
+      "response_data": null
+    },
+    {
+      "test": "Create Product",
+      "success": true,
+      "details": "Created product: 6292eb16-b21c-4abb-90d3-03417f10a38c",
+      "response_data": null
+    },
+    {
+      "test": "Get Products",
+      "success": true,
+      "details": "Retrieved 2 products",
+      "response_data": null
+    },
+    {
+      "test": "Get Single Product",
+      "success": true,
+      "details": "Retrieved product: 6292eb16-b21c-4abb-90d3-03417f10a38c",
+      "response_data": null
+    },
+    {
+      "test": "Update Product",
+      "success": true,
+      "details": "Updated product price to 55.0",
+      "response_data": null
+    },
+    {
+      "test": "Create Supplier",
+      "success": true,
+      "details": "Created supplier: c79f2c63-b004-4de9-8fab-a3f058d7a7b8",
+      "response_data": null
+    },
+    {
+      "test": "Get Suppliers",
+      "success": true,
+      "details": "Retrieved 1 suppliers",
+      "response_data": null
+    },
+    {
+      "test": "Update Supplier",
+      "success": true,
+      "details": "Updated supplier phone",
+      "response_data": null
+    },
+    {
+      "test": "Create Purchase",
+      "success": true,
+      "details": "Created purchase: 779c250d-2275-4a40-82b9-95dc4dcccfba",
+      "response_data": null
+    },
+    {
+      "test": "Get Purchases",
+      "success": true,
+      "details": "Retrieved 1 purchases",
+      "response_data": null
+    },
+    {
+      "test": "Create Sale",
+      "success": true,
+      "details": "Created sale: c307b8de-85f6-437e-b8e6-c0685bea0222",
+      "response_data": null
+    },
+    {
+      "test": "Get Sales",
+      "success": true,
+      "details": "Retrieved 1 sales",
+      "response_data": null
+    },
+    {
+      "test": "Dashboard Stats",
+      "success": true,
+      "details": "Stats: {'total_products': 2, 'low_stock_count': 0, 'total_suppliers': 1, 'total_revenue': 550.0, 'total_profit': 150.0, 'total_sales': 1, 'stock_value': 9850.0}",
+      "response_data": null
+    },
+    {
+      "test": "Recent Sales",
+      "success": true,
+      "details": "Retrieved 1 recent sales",
+      "response_data": null
+    },
+    {
+      "test": "Low Stock Products",
+      "success": true,
+      "details": "Retrieved 0 low stock products",
+      "response_data": null
+    },
+    {
+      "test": "Sales Report",
+      "success": true,
+      "details": "Sales report generated",
+      "response_data": null
+    },
+    {
+      "test": "Purchases Report",
+      "success": true,
+      "details": "Purchases report generated",
+      "response_data": null
+    },
+    {
+      "test": "Stock Report",
+      "success": true,
+      "details": "Stock report generated",
+      "response_data": null
+    },
+    {
+      "test": "Get Alerts",
+      "success": true,
+      "details": "Retrieved 0 alerts",
+      "response_data": null
+    }
+  ]
+}
