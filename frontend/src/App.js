@@ -1006,8 +1006,7 @@ const ShopCartPage = () => {
                 <CardHeader><CardTitle>Order Summary</CardTitle></CardHeader>
                 <CardContent className="space-y-3">
                   <div className="flex justify-between"><span>Subtotal</span><span>₹{subtotal.toFixed(2)}</span></div>
-                  <div className="flex justify-between"><span>Delivery</span><span>{deliveryCharge === 0 ? <span className="text-green-600">FREE</span> : `₹${deliveryCharge}`}</span></div>
-                  {subtotal < 500 && <p className="text-sm text-gray-500">Add ₹{(500 - subtotal).toFixed(2)} more for free delivery</p>}
+                  <div className="flex justify-between"><span>Delivery (2-3 km)</span><span>₹{deliveryCharge}</span></div>
                   <hr />
                   <div className="flex justify-between text-lg font-bold"><span>Total</span><span>₹{total.toFixed(2)}</span></div>
                 </CardContent>
