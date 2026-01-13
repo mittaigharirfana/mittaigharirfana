@@ -1303,17 +1303,20 @@ async def create_order(
     # Remove MongoDB _id from response
     order_dict.pop('_id', None)
     
-    # If COD, deduct stock immediately
+    # If COD, deduct stock immediately and send notification
     if order_data.payment_method == "cod":
         await process_order_stock(cart['items'])
         await db.carts.update_one(
             {"customer_id": current_customer['id']},
             {"$set": {"items": []}}
         )
+        # Send order notification
+        await send_order_notification_email(order_dict)
     
     return {
         "order": order_dict,
-        "razorpay_key": os.environ.get('RAZORPAY_KEY_ID') if order_data.payment_method == "razorpay" else None
+        "razorpay_key": os.environ.get('RAZORPAY_KEY_ID') if order_data.payment_method == "razorpay" else None,
+        "whatsapp_link": generate_whatsapp_link(order_dict) if order_data.payment_method == "cod" else None
     }
 
 async def process_order_stock(items):
