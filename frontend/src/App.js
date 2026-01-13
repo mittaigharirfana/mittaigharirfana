@@ -1009,9 +1009,14 @@ const ShopCartPage = () => {
                   <div className="flex justify-between"><span>Delivery (2-3 km)</span><span>₹{deliveryCharge}</span></div>
                   <hr />
                   <div className="flex justify-between text-lg font-bold"><span>Total</span><span>₹{total.toFixed(2)}</span></div>
+                  {subtotal < minOrder && <p className="text-sm text-red-500 mt-2">Minimum order amount is ₹{minOrder}</p>}
                 </CardContent>
                 <CardFooter>
-                  <Button className="w-full bg-blue-600 hover:bg-blue-700" onClick={() => navigate('/shop/checkout')}>
+                  <Button 
+                    className="w-full bg-blue-600 hover:bg-blue-700" 
+                    onClick={() => navigate('/shop/checkout')}
+                    disabled={subtotal < minOrder}
+                  >
                     Proceed to Checkout <ChevronRight className="w-4 h-4 ml-2" />
                   </Button>
                 </CardFooter>
