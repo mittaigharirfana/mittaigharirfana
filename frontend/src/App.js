@@ -2985,7 +2985,7 @@ const ShopSubscriptionsPage = () => {
 
               {/* Payment Method */}
               <div className="space-y-2">
-                <Label className="text-base font-semibold">6. Payment Method</Label>
+                <Label className="text-base font-semibold">7. Payment Method</Label>
                 <div className="flex gap-4">
                   <div
                     className={`p-3 border-2 rounded-lg cursor-pointer flex-1 ${subForm.paymentMethod === 'cod' ? 'border-blue-500 bg-blue-50' : 'border-gray-200'}`}
