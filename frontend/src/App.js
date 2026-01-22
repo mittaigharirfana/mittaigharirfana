@@ -2712,6 +2712,7 @@ const ShopSubscriptionsPage = () => {
     quantity: '1',
     frequency: 'daily',
     customDays: [],
+    deliveryTime: 'morning',
     addressId: '',
     startDate: '',
     paymentMethod: 'cod'
@@ -2724,6 +2725,10 @@ const ShopSubscriptionsPage = () => {
     { value: 'alternate', label: 'Alternate Days', description: 'Mon, Wed, Fri, Sun' },
     { value: 'weekly', label: 'Weekly', description: 'Once a week' },
     { value: 'custom', label: 'Custom Days', description: 'Choose specific days' }
+  ];
+  const deliveryTimeSlots = [
+    { value: 'morning', label: 'Morning', time: '7:00 AM - 9:00 AM', icon: '🌅' },
+    { value: 'evening', label: 'Evening', time: '7:00 PM - 8:00 PM', icon: '🌆' }
   ];
   const weekDays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
