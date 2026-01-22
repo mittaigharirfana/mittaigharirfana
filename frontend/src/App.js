@@ -1629,7 +1629,313 @@ const ReportsPage = () => {
     </div>
   );
 };
-const AlertsPage = () => <div className="p-6"><h1 className="text-2xl font-bold mb-4">Low Stock Alerts</h1><p className="text-gray-500">Manage inventory alerts</p></div>;
+const AlertsPage = () => {
+  const [alerts, setAlerts] = useState([]);
+  const [products, setProducts] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [showResolved, setShowResolved] = useState(false);
+
+  useEffect(() => { fetchData(); }, [showResolved]);
+
+  const fetchData = async () => {
+    setLoading(true);
+    try {
+      const [alertsRes, productsRes] = await Promise.all([
+        axios.get(`${API}/alerts`, { params: { resolved: showResolved ? undefined : false } }),
+        axios.get(`${API}/products`)
+      ]);
+      setAlerts(alertsRes.data);
+      setProducts(productsRes.data);
+    } catch (error) { toast.error('Failed to load data'); }
+    finally { setLoading(false); }
+  };
+
+  const resolveAlert = async (alertId) => {
+    try {
+      await axios.put(`${API}/alerts/${alertId}/resolve`);
+      toast.success('Alert resolved');
+      fetchData();
+    } catch (error) { toast.error('Failed to resolve alert'); }
+  };
+
+  const lowStockProducts = products.filter(p => p.stock_quantity <= p.low_stock_threshold);
+  const criticalProducts = lowStockProducts.filter(p => p.stock_quantity === 0);
+  const warningProducts = lowStockProducts.filter(p => p.stock_quantity > 0);
+
+  if (loading) return <div className="flex items-center justify-center h-64"><div className="animate-spin rounded-full h-12 w-12 border-b-2 border-emerald-600"></div></div>;
+
+  return (
+    <div className="space-y-6" data-testid="alerts-page">
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-bold text-gray-800">Low Stock Alerts</h1>
+          <p className="text-gray-500">Monitor and manage inventory levels</p>
+        </div>
+        <div className="flex items-center gap-4">
+          <label className="flex items-center gap-2 text-sm text-gray-600">
+            <input 
+              type="checkbox" 
+              checked={showResolved} 
+              onChange={e => setShowResolved(e.target.checked)}
+              className="rounded border-gray-300"
+            />
+            Show resolved alerts
+          </label>
+          <Button onClick={fetchData} variant="outline" size="sm">
+            <Bell className="w-4 h-4 mr-2" /> Refresh
+          </Button>
+        </div>
+      </div>
+
+      {/* Summary Cards */}
+      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+        <Card className={criticalProducts.length > 0 ? 'border-red-300 bg-red-50' : ''}>
+          <CardContent className="p-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm text-gray-500">Out of Stock</p>
+                <p className="text-2xl font-bold text-red-600">{criticalProducts.length}</p>
+              </div>
+              <div className="w-12 h-12 bg-red-100 rounded-full flex items-center justify-center">
+                <AlertTriangle className="w-6 h-6 text-red-600" />
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+        <Card className={warningProducts.length > 0 ? 'border-yellow-300 bg-yellow-50' : ''}>
+          <CardContent className="p-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm text-gray-500">Low Stock</p>
+                <p className="text-2xl font-bold text-yellow-600">{warningProducts.length}</p>
+              </div>
+              <div className="w-12 h-12 bg-yellow-100 rounded-full flex items-center justify-center">
+                <Package className="w-6 h-6 text-yellow-600" />
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="p-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm text-gray-500">Active Alerts</p>
+                <p className="text-2xl font-bold">{alerts.filter(a => !a.resolved).length}</p>
+              </div>
+              <div className="w-12 h-12 bg-blue-100 rounded-full flex items-center justify-center">
+                <Bell className="w-6 h-6 text-blue-600" />
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="p-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm text-gray-500">Total Products</p>
+                <p className="text-2xl font-bold text-emerald-600">{products.length}</p>
+              </div>
+              <div className="w-12 h-12 bg-emerald-100 rounded-full flex items-center justify-center">
+                <Package className="w-6 h-6 text-emerald-600" />
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Critical - Out of Stock */}
+      {criticalProducts.length > 0 && (
+        <Card className="border-red-300">
+          <CardHeader className="bg-red-50 border-b border-red-200">
+            <CardTitle className="text-red-700 flex items-center gap-2">
+              <AlertTriangle className="w-5 h-5" />
+              Out of Stock - Immediate Action Required
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="p-0">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Product</TableHead>
+                  <TableHead>Category</TableHead>
+                  <TableHead className="text-right">Current Stock</TableHead>
+                  <TableHead className="text-right">Threshold</TableHead>
+                  <TableHead>Action</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {criticalProducts.map(product => (
+                  <TableRow key={product.id} className="bg-red-50">
+                    <TableCell className="font-medium">{product.name}</TableCell>
+                    <TableCell><Badge variant="outline">{product.category}</Badge></TableCell>
+                    <TableCell className="text-right">
+                      <Badge variant="destructive">0 {product.unit}</Badge>
+                    </TableCell>
+                    <TableCell className="text-right">{product.low_stock_threshold} {product.unit}</TableCell>
+                    <TableCell>
+                      <Link to="/purchases">
+                        <Button size="sm" variant="destructive">
+                          <Plus className="w-4 h-4 mr-1" /> Order Now
+                        </Button>
+                      </Link>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Warning - Low Stock */}
+      {warningProducts.length > 0 && (
+        <Card className="border-yellow-300">
+          <CardHeader className="bg-yellow-50 border-b border-yellow-200">
+            <CardTitle className="text-yellow-700 flex items-center gap-2">
+              <Package className="w-5 h-5" />
+              Low Stock Warning
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="p-0">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Product</TableHead>
+                  <TableHead>Category</TableHead>
+                  <TableHead className="text-right">Current Stock</TableHead>
+                  <TableHead className="text-right">Threshold</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead>Action</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {warningProducts.map(product => {
+                  const percentage = (product.stock_quantity / product.low_stock_threshold) * 100;
+                  return (
+                    <TableRow key={product.id} className="bg-yellow-50/50">
+                      <TableCell className="font-medium">{product.name}</TableCell>
+                      <TableCell><Badge variant="outline">{product.category}</Badge></TableCell>
+                      <TableCell className="text-right">
+                        <span className="text-yellow-700 font-semibold">{product.stock_quantity} {product.unit}</span>
+                      </TableCell>
+                      <TableCell className="text-right">{product.low_stock_threshold} {product.unit}</TableCell>
+                      <TableCell>
+                        <div className="w-24 bg-gray-200 rounded-full h-2">
+                          <div 
+                            className={`h-2 rounded-full ${percentage <= 50 ? 'bg-red-500' : 'bg-yellow-500'}`}
+                            style={{ width: `${Math.min(percentage, 100)}%` }}
+                          ></div>
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        <Link to="/purchases">
+                          <Button size="sm" variant="outline" className="text-yellow-700 border-yellow-500 hover:bg-yellow-100">
+                            <Plus className="w-4 h-4 mr-1" /> Restock
+                          </Button>
+                        </Link>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* All Good Message */}
+      {lowStockProducts.length === 0 && (
+        <Card className="border-emerald-300 bg-emerald-50">
+          <CardContent className="p-8 text-center">
+            <CheckCircle className="w-16 h-16 text-emerald-500 mx-auto mb-4" />
+            <h3 className="text-xl font-semibold text-emerald-700 mb-2">All Stock Levels OK!</h3>
+            <p className="text-emerald-600">All products are above their minimum stock thresholds.</p>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Alert History */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Bell className="w-5 h-5" />
+            Alert History
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          {alerts.length === 0 ? (
+            <div className="text-center py-8">
+              <Bell className="w-12 h-12 text-gray-300 mx-auto mb-4" />
+              <p className="text-gray-500">No alerts to display</p>
+              <p className="text-sm text-gray-400">Alerts are automatically created when stock falls below threshold</p>
+            </div>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Date</TableHead>
+                  <TableHead>Product</TableHead>
+                  <TableHead className="text-right">Stock Level</TableHead>
+                  <TableHead className="text-right">Threshold</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead>Action</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {alerts.map(alert => (
+                  <TableRow key={alert.id} className={alert.resolved ? 'bg-gray-50 opacity-60' : ''}>
+                    <TableCell>{new Date(alert.created_at).toLocaleDateString('en-IN')}</TableCell>
+                    <TableCell className="font-medium">{alert.product_name}</TableCell>
+                    <TableCell className="text-right">
+                      <Badge variant={alert.current_stock === 0 ? 'destructive' : 'secondary'}>
+                        {alert.current_stock}
+                      </Badge>
+                    </TableCell>
+                    <TableCell className="text-right">{alert.threshold}</TableCell>
+                    <TableCell>
+                      {alert.resolved ? (
+                        <Badge variant="outline" className="text-emerald-600 border-emerald-600">
+                          <CheckCircle className="w-3 h-3 mr-1" /> Resolved
+                        </Badge>
+                      ) : (
+                        <Badge variant="destructive">Active</Badge>
+                      )}
+                    </TableCell>
+                    <TableCell>
+                      {!alert.resolved && (
+                        <Button size="sm" variant="ghost" onClick={() => resolveAlert(alert.id)}>
+                          <CheckCircle className="w-4 h-4 mr-1" /> Mark Resolved
+                        </Button>
+                      )}
+                      {alert.resolved && alert.resolved_at && (
+                        <span className="text-xs text-gray-400">
+                          {new Date(alert.resolved_at).toLocaleDateString('en-IN')}
+                        </span>
+                      )}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Quick Tips */}
+      <Card className="bg-blue-50 border-blue-200">
+        <CardContent className="p-4">
+          <h4 className="font-semibold text-blue-800 mb-2">💡 Tips for Managing Stock</h4>
+          <ul className="text-sm text-blue-700 space-y-1">
+            <li>• Set appropriate thresholds in <Link to="/products" className="underline">Products</Link> based on your sales patterns</li>
+            <li>• Record purchases in <Link to="/purchases" className="underline">Purchases</Link> to automatically update stock levels</li>
+            <li>• Check <Link to="/reports" className="underline">Reports</Link> to analyze your inventory trends</li>
+            <li>• Alerts are automatically created when stock falls below threshold</li>
+          </ul>
+        </CardContent>
+      </Card>
+    </div>
+  );
+};
 
 // Customer Orders Page (Admin)
 const CustomerOrdersPage = () => {
