@@ -159,6 +159,7 @@ class SubscriptionPlanCreate(BaseModel):
     product_id: str
     quantity: float
     frequency: str  # daily, alternate_days, weekly
+    delivery_time: str = "morning"  # morning (7-9am) or evening (7-8pm)
     address_id: str
     start_date: str
     payment_method: str
@@ -172,6 +173,7 @@ class SubscriptionPlan(BaseModel):
     quantity: float
     price_per_unit: float
     frequency: str
+    delivery_time: str = "morning"
     address: dict
     start_date: str
     next_delivery: str
