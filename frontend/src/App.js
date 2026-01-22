@@ -1300,7 +1300,335 @@ const SalesPage = () => {
     </div>
   );
 };
-const ReportsPage = () => <div className="p-6"><h1 className="text-2xl font-bold mb-4">Reports</h1><p className="text-gray-500">View sales, purchases and stock reports</p></div>;
+const ReportsPage = () => {
+  const [activeTab, setActiveTab] = useState('sales');
+  const [salesReport, setSalesReport] = useState(null);
+  const [purchasesReport, setPurchasesReport] = useState(null);
+  const [stockReport, setStockReport] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [dateRange, setDateRange] = useState({ start: '', end: '' });
+
+  useEffect(() => { fetchReports(); }, []);
+
+  const fetchReports = async () => {
+    setLoading(true);
+    try {
+      const params = {};
+      if (dateRange.start) params.start_date = dateRange.start;
+      if (dateRange.end) params.end_date = dateRange.end;
+      
+      const [salesRes, purchasesRes, stockRes] = await Promise.all([
+        axios.get(`${API}/reports/sales`, { params }),
+        axios.get(`${API}/reports/purchases`, { params }),
+        axios.get(`${API}/reports/stock`)
+      ]);
+      setSalesReport(salesRes.data);
+      setPurchasesReport(purchasesRes.data);
+      setStockReport(stockRes.data);
+    } catch (error) { toast.error('Failed to load reports'); }
+    finally { setLoading(false); }
+  };
+
+  const COLORS = ['#10b981', '#3b82f6', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899'];
+
+  if (loading) return <div className="flex items-center justify-center h-64"><div className="animate-spin rounded-full h-12 w-12 border-b-2 border-emerald-600"></div></div>;
+
+  return (
+    <div className="space-y-6" data-testid="reports-page">
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-bold text-gray-800">Reports</h1>
+          <p className="text-gray-500">Analyze sales, purchases, and inventory data</p>
+        </div>
+        <div className="flex items-center gap-2">
+          <Input type="date" value={dateRange.start} onChange={e => setDateRange({...dateRange, start: e.target.value})} className="w-40" />
+          <span className="text-gray-400">to</span>
+          <Input type="date" value={dateRange.end} onChange={e => setDateRange({...dateRange, end: e.target.value})} className="w-40" />
+          <Button onClick={fetchReports} variant="outline">Apply Filter</Button>
+        </div>
+      </div>
+
+      {/* Tabs */}
+      <div className="flex gap-2 border-b">
+        {[
+          { id: 'sales', label: 'Sales Report', icon: TrendingUp },
+          { id: 'purchases', label: 'Purchases Report', icon: Truck },
+          { id: 'stock', label: 'Stock Report', icon: Package }
+        ].map(tab => (
+          <button
+            key={tab.id}
+            onClick={() => setActiveTab(tab.id)}
+            className={`flex items-center gap-2 px-4 py-2 border-b-2 transition-colors ${
+              activeTab === tab.id 
+                ? 'border-emerald-600 text-emerald-600' 
+                : 'border-transparent text-gray-500 hover:text-gray-700'
+            }`}
+          >
+            <tab.icon className="w-4 h-4" />
+            {tab.label}
+          </button>
+        ))}
+      </div>
+
+      {/* Sales Report */}
+      {activeTab === 'sales' && salesReport && (
+        <div className="space-y-6">
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+            <Card>
+              <CardContent className="p-4">
+                <p className="text-sm text-gray-500">Total Sales</p>
+                <p className="text-2xl font-bold">{salesReport.total_sales}</p>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardContent className="p-4">
+                <p className="text-sm text-gray-500">Total Revenue</p>
+                <p className="text-2xl font-bold text-blue-600">₹{salesReport.total_revenue?.toLocaleString()}</p>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardContent className="p-4">
+                <p className="text-sm text-gray-500">Total Profit</p>
+                <p className="text-2xl font-bold text-emerald-600">₹{salesReport.total_profit?.toLocaleString()}</p>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardContent className="p-4">
+                <p className="text-sm text-gray-500">Profit Margin</p>
+                <p className="text-2xl font-bold text-purple-600">
+                  {salesReport.total_revenue > 0 ? ((salesReport.total_profit / salesReport.total_revenue) * 100).toFixed(1) : 0}%
+                </p>
+              </CardContent>
+            </Card>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <Card>
+              <CardHeader><CardTitle>Daily Sales Trend</CardTitle></CardHeader>
+              <CardContent>
+                {salesReport.daily?.length > 0 ? (
+                  <ResponsiveContainer width="100%" height={300}>
+                    <BarChart data={salesReport.daily}>
+                      <CartesianGrid strokeDasharray="3 3" />
+                      <XAxis dataKey="date" tickFormatter={d => d.slice(5)} />
+                      <YAxis />
+                      <Tooltip formatter={(v) => `₹${v.toLocaleString()}`} />
+                      <Legend />
+                      <Bar dataKey="revenue" fill="#3b82f6" name="Revenue" />
+                      <Bar dataKey="profit" fill="#10b981" name="Profit" />
+                    </BarChart>
+                  </ResponsiveContainer>
+                ) : <p className="text-center text-gray-400 py-8">No sales data available</p>}
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader><CardTitle>Sales by Category</CardTitle></CardHeader>
+              <CardContent>
+                {salesReport.by_category?.length > 0 ? (
+                  <ResponsiveContainer width="100%" height={300}>
+                    <PieChart>
+                      <Pie
+                        data={salesReport.by_category}
+                        dataKey="value"
+                        nameKey="category"
+                        cx="50%"
+                        cy="50%"
+                        outerRadius={100}
+                        label={({ category, percent }) => `${category} ${(percent * 100).toFixed(0)}%`}
+                      >
+                        {salesReport.by_category.map((_, index) => (
+                          <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                        ))}
+                      </Pie>
+                      <Tooltip formatter={(v) => `₹${v.toLocaleString()}`} />
+                    </PieChart>
+                  </ResponsiveContainer>
+                ) : <p className="text-center text-gray-400 py-8">No category data available</p>}
+              </CardContent>
+            </Card>
+          </div>
+        </div>
+      )}
+
+      {/* Purchases Report */}
+      {activeTab === 'purchases' && purchasesReport && (
+        <div className="space-y-6">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <Card>
+              <CardContent className="p-4">
+                <p className="text-sm text-gray-500">Total Purchases</p>
+                <p className="text-2xl font-bold">{purchasesReport.total_purchases}</p>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardContent className="p-4">
+                <p className="text-sm text-gray-500">Total Amount</p>
+                <p className="text-2xl font-bold text-blue-600">₹{purchasesReport.total_amount?.toLocaleString()}</p>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardContent className="p-4">
+                <p className="text-sm text-gray-500">Suppliers</p>
+                <p className="text-2xl font-bold text-purple-600">{purchasesReport.by_supplier?.length || 0}</p>
+              </CardContent>
+            </Card>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <Card>
+              <CardHeader><CardTitle>Daily Purchases</CardTitle></CardHeader>
+              <CardContent>
+                {purchasesReport.daily?.length > 0 ? (
+                  <ResponsiveContainer width="100%" height={300}>
+                    <BarChart data={purchasesReport.daily}>
+                      <CartesianGrid strokeDasharray="3 3" />
+                      <XAxis dataKey="date" tickFormatter={d => d.slice(5)} />
+                      <YAxis />
+                      <Tooltip formatter={(v) => `₹${v.toLocaleString()}`} />
+                      <Bar dataKey="amount" fill="#8b5cf6" name="Amount" />
+                    </BarChart>
+                  </ResponsiveContainer>
+                ) : <p className="text-center text-gray-400 py-8">No purchase data available</p>}
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader><CardTitle>Purchases by Supplier</CardTitle></CardHeader>
+              <CardContent>
+                {purchasesReport.by_supplier?.length > 0 ? (
+                  <ResponsiveContainer width="100%" height={300}>
+                    <PieChart>
+                      <Pie
+                        data={purchasesReport.by_supplier}
+                        dataKey="value"
+                        nameKey="supplier"
+                        cx="50%"
+                        cy="50%"
+                        outerRadius={100}
+                        label={({ supplier, percent }) => `${supplier} ${(percent * 100).toFixed(0)}%`}
+                      >
+                        {purchasesReport.by_supplier.map((_, index) => (
+                          <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                        ))}
+                      </Pie>
+                      <Tooltip formatter={(v) => `₹${v.toLocaleString()}`} />
+                    </PieChart>
+                  </ResponsiveContainer>
+                ) : <p className="text-center text-gray-400 py-8">No supplier data available</p>}
+              </CardContent>
+            </Card>
+          </div>
+        </div>
+      )}
+
+      {/* Stock Report */}
+      {activeTab === 'stock' && stockReport && (
+        <div className="space-y-6">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <Card>
+              <CardContent className="p-4">
+                <p className="text-sm text-gray-500">Total Products</p>
+                <p className="text-2xl font-bold">{stockReport.products?.length || 0}</p>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardContent className="p-4">
+                <p className="text-sm text-gray-500">Stock Value</p>
+                <p className="text-2xl font-bold text-emerald-600">₹{stockReport.total_value?.toLocaleString()}</p>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardContent className="p-4">
+                <p className="text-sm text-gray-500">Low Stock Items</p>
+                <p className="text-2xl font-bold text-red-600">{stockReport.products?.filter(p => p.low_stock).length || 0}</p>
+              </CardContent>
+            </Card>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <Card>
+              <CardHeader><CardTitle>Stock Value by Category</CardTitle></CardHeader>
+              <CardContent>
+                {stockReport.by_category?.length > 0 ? (
+                  <ResponsiveContainer width="100%" height={300}>
+                    <BarChart data={stockReport.by_category} layout="vertical">
+                      <CartesianGrid strokeDasharray="3 3" />
+                      <XAxis type="number" />
+                      <YAxis dataKey="category" type="category" width={80} />
+                      <Tooltip formatter={(v) => `₹${v.toLocaleString()}`} />
+                      <Bar dataKey="value" fill="#10b981" name="Value" />
+                    </BarChart>
+                  </ResponsiveContainer>
+                ) : <p className="text-center text-gray-400 py-8">No stock data available</p>}
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader><CardTitle>Stock Distribution</CardTitle></CardHeader>
+              <CardContent>
+                {stockReport.by_category?.length > 0 ? (
+                  <ResponsiveContainer width="100%" height={300}>
+                    <PieChart>
+                      <Pie
+                        data={stockReport.by_category}
+                        dataKey="value"
+                        nameKey="category"
+                        cx="50%"
+                        cy="50%"
+                        outerRadius={100}
+                        label={({ category, percent }) => `${category} ${(percent * 100).toFixed(0)}%`}
+                      >
+                        {stockReport.by_category.map((_, index) => (
+                          <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                        ))}
+                      </Pie>
+                      <Tooltip formatter={(v) => `₹${v.toLocaleString()}`} />
+                    </PieChart>
+                  </ResponsiveContainer>
+                ) : <p className="text-center text-gray-400 py-8">No category data available</p>}
+              </CardContent>
+            </Card>
+          </div>
+
+          <Card>
+            <CardHeader><CardTitle>Product Stock Details</CardTitle></CardHeader>
+            <CardContent>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Product</TableHead>
+                    <TableHead>Category</TableHead>
+                    <TableHead className="text-right">Stock</TableHead>
+                    <TableHead className="text-right">Value</TableHead>
+                    <TableHead>Status</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {stockReport.products?.map((product, index) => (
+                    <TableRow key={index} className={product.low_stock ? 'bg-red-50' : ''}>
+                      <TableCell className="font-medium">{product.name}</TableCell>
+                      <TableCell>{product.category}</TableCell>
+                      <TableCell className="text-right">{product.stock}</TableCell>
+                      <TableCell className="text-right">₹{product.value?.toLocaleString()}</TableCell>
+                      <TableCell>
+                        {product.low_stock ? (
+                          <Badge variant="destructive">Low Stock</Badge>
+                        ) : (
+                          <Badge variant="outline" className="text-emerald-600 border-emerald-600">In Stock</Badge>
+                        )}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </CardContent>
+          </Card>
+        </div>
+      )}
+    </div>
+  );
+};
 const AlertsPage = () => <div className="p-6"><h1 className="text-2xl font-bold mb-4">Low Stock Alerts</h1><p className="text-gray-500">Manage inventory alerts</p></div>;
 
 // Customer Orders Page (Admin)
