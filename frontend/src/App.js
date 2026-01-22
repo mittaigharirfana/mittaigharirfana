@@ -20,7 +20,7 @@ import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, Responsive
 import { format } from "date-fns";
 import { 
   Package, Users, ShoppingCart, TrendingUp, AlertTriangle, DollarSign, 
-  BarChart3, LogOut, Plus, Edit, Trash2, Eye, Calendar as CalendarIcon,
+  BarChart3, LogOut, Plus, Edit, Trash2, Eye, EyeOff, Calendar as CalendarIcon,
   Menu, X, Home, Truck, FileText, Bell, Minus, MapPin, CreditCard,
   Clock, CheckCircle, User, Phone, Mail, ChevronRight, Heart, Star
 } from "lucide-react";
