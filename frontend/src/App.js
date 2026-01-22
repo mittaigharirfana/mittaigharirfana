@@ -2804,6 +2804,7 @@ const ShopSubscriptionsPage = () => {
         product_id: milkProduct.id,
         quantity: parseFloat(subForm.quantity),
         frequency: subForm.frequency === 'custom' ? `custom:${subForm.customDays.join(',')}` : subForm.frequency,
+        delivery_time: subForm.deliveryTime,
         address_id: subForm.addressId,
         start_date: subForm.startDate,
         payment_method: subForm.paymentMethod
