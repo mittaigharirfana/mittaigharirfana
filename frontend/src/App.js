@@ -928,7 +928,378 @@ const PurchasesPage = () => {
     </div>
   );
 };
-const SalesPage = () => <div className="p-6"><h1 className="text-2xl font-bold mb-4">Sales</h1><p className="text-gray-500">View all sales including customer orders</p></div>;
+const SalesPage = () => {
+  const [sales, setSales] = useState([]);
+  const [products, setProducts] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [viewDialogOpen, setViewDialogOpen] = useState(false);
+  const [selectedSale, setSelectedSale] = useState(null);
+  const [formData, setFormData] = useState({ items: [], customer_name: '', notes: '' });
+  const [currentItem, setCurrentItem] = useState({ product_id: '', product_name: '', quantity: '', unit_price: '', cost_price: 0 });
+
+  useEffect(() => { fetchData(); }, []);
+
+  const fetchData = async () => {
+    try {
+      const [salesRes, productsRes] = await Promise.all([
+        axios.get(`${API}/sales`),
+        axios.get(`${API}/products`)
+      ]);
+      setSales(salesRes.data);
+      setProducts(productsRes.data);
+    } catch (error) { toast.error('Failed to load data'); }
+    finally { setLoading(false); }
+  };
+
+  const handleProductSelect = (productId) => {
+    const product = products.find(p => p.id === productId);
+    if (product) {
+      setCurrentItem({ 
+        ...currentItem, 
+        product_id: productId, 
+        product_name: product.name, 
+        unit_price: product.price.toString(),
+        cost_price: product.cost_price
+      });
+    }
+  };
+
+  const addItemToList = () => {
+    if (!currentItem.product_id || !currentItem.quantity || !currentItem.unit_price) {
+      toast.error('Please fill all item fields'); return;
+    }
+    const product = products.find(p => p.id === currentItem.product_id);
+    if (product && parseFloat(currentItem.quantity) > product.stock_quantity) {
+      toast.error(`Only ${product.stock_quantity} ${product.unit} available in stock`); return;
+    }
+    const qty = parseFloat(currentItem.quantity);
+    const price = parseFloat(currentItem.unit_price);
+    const cost = currentItem.cost_price;
+    const newItem = {
+      product_id: currentItem.product_id,
+      product_name: currentItem.product_name,
+      quantity: qty,
+      unit_price: price,
+      cost_price: cost,
+      total_price: qty * price,
+      profit: (price - cost) * qty
+    };
+    setFormData({ ...formData, items: [...formData.items, newItem] });
+    setCurrentItem({ product_id: '', product_name: '', quantity: '', unit_price: '', cost_price: 0 });
+  };
+
+  const removeItem = (index) => {
+    setFormData({ ...formData, items: formData.items.filter((_, i) => i !== index) });
+  };
+
+  const getTotalAmount = () => formData.items.reduce((sum, item) => sum + item.total_price, 0);
+  const getTotalProfit = () => formData.items.reduce((sum, item) => sum + item.profit, 0);
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (formData.items.length === 0) { toast.error('Please add at least one item'); return; }
+    try {
+      await axios.post(`${API}/sales`, {
+        items: formData.items,
+        customer_name: formData.customer_name || null,
+        notes: formData.notes || null
+      });
+      toast.success('Sale recorded successfully! Stock updated.');
+      setDialogOpen(false);
+      resetForm();
+      fetchData();
+    } catch (error) { toast.error(error.response?.data?.detail || 'Failed to record sale'); }
+  };
+
+  const resetForm = () => {
+    setFormData({ items: [], customer_name: '', notes: '' });
+    setCurrentItem({ product_id: '', product_name: '', quantity: '', unit_price: '', cost_price: 0 });
+  };
+
+  const viewSale = (sale) => { setSelectedSale(sale); setViewDialogOpen(true); };
+
+  if (loading) return <div className="flex items-center justify-center h-64"><div className="animate-spin rounded-full h-12 w-12 border-b-2 border-emerald-600"></div></div>;
+
+  const totalSalesAmount = sales.reduce((sum, s) => sum + (s.total_amount || 0), 0);
+  const totalProfit = sales.reduce((sum, s) => sum + (s.total_profit || 0), 0);
+  const shopSales = sales.filter(s => s.source === 'shop').length;
+  const adminSales = sales.filter(s => s.source === 'admin').length;
+
+  return (
+    <div className="space-y-6" data-testid="sales-page">
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-bold text-gray-800">Sales</h1>
+          <p className="text-gray-500">Record and track all sales (admin & customer orders)</p>
+        </div>
+        <Dialog open={dialogOpen} onOpenChange={(open) => { setDialogOpen(open); if (!open) resetForm(); }}>
+          <DialogTrigger asChild>
+            <Button className="bg-emerald-600 hover:bg-emerald-700" data-testid="add-sale-btn">
+              <Plus className="w-4 h-4 mr-2" /> New Sale
+            </Button>
+          </DialogTrigger>
+          <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+            <DialogHeader>
+              <DialogTitle>Record New Sale</DialogTitle>
+              <DialogDescription>Add a walk-in sale. Stock will be automatically deducted.</DialogDescription>
+            </DialogHeader>
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <div>
+                <Label>Customer Name (Optional)</Label>
+                <Input placeholder="Walk-in customer" value={formData.customer_name} onChange={e => setFormData({...formData, customer_name: e.target.value})} />
+              </div>
+
+              <Card className="bg-gray-50">
+                <CardHeader className="pb-2"><CardTitle className="text-sm">Add Items</CardTitle></CardHeader>
+                <CardContent className="space-y-3">
+                  <div className="grid grid-cols-4 gap-2">
+                    <div className="col-span-2">
+                      <Select value={currentItem.product_id} onValueChange={handleProductSelect}>
+                        <SelectTrigger><SelectValue placeholder="Select product" /></SelectTrigger>
+                        <SelectContent>
+                          {products.filter(p => p.stock_quantity > 0).map(p => (
+                            <SelectItem key={p.id} value={p.id}>{p.name} (Stock: {p.stock_quantity})</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <Input type="number" placeholder="Qty" value={currentItem.quantity} onChange={e => setCurrentItem({...currentItem, quantity: e.target.value})} />
+                    <Input type="number" placeholder="Price" value={currentItem.unit_price} onChange={e => setCurrentItem({...currentItem, unit_price: e.target.value})} />
+                  </div>
+                  <Button type="button" variant="outline" size="sm" onClick={addItemToList} className="w-full">
+                    <Plus className="w-4 h-4 mr-1" /> Add Item
+                  </Button>
+                </CardContent>
+              </Card>
+
+              {formData.items.length > 0 && (
+                <Card>
+                  <CardHeader className="pb-2"><CardTitle className="text-sm">Items ({formData.items.length})</CardTitle></CardHeader>
+                  <CardContent>
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead>Product</TableHead>
+                          <TableHead className="text-right">Qty</TableHead>
+                          <TableHead className="text-right">Price</TableHead>
+                          <TableHead className="text-right">Total</TableHead>
+                          <TableHead className="text-right">Profit</TableHead>
+                          <TableHead></TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {formData.items.map((item, index) => (
+                          <TableRow key={index}>
+                            <TableCell>{item.product_name}</TableCell>
+                            <TableCell className="text-right">{item.quantity}</TableCell>
+                            <TableCell className="text-right">₹{item.unit_price}</TableCell>
+                            <TableCell className="text-right">₹{item.total_price.toFixed(2)}</TableCell>
+                            <TableCell className="text-right text-emerald-600">₹{item.profit.toFixed(2)}</TableCell>
+                            <TableCell>
+                              <Button type="button" variant="ghost" size="sm" onClick={() => removeItem(index)}>
+                                <Trash2 className="w-4 h-4 text-red-500" />
+                              </Button>
+                            </TableCell>
+                          </TableRow>
+                        ))}
+                        <TableRow className="bg-emerald-50 font-bold">
+                          <TableCell colSpan={3}>Total</TableCell>
+                          <TableCell className="text-right">₹{getTotalAmount().toFixed(2)}</TableCell>
+                          <TableCell className="text-right text-emerald-700">₹{getTotalProfit().toFixed(2)}</TableCell>
+                          <TableCell></TableCell>
+                        </TableRow>
+                      </TableBody>
+                    </Table>
+                  </CardContent>
+                </Card>
+              )}
+
+              <div>
+                <Label>Notes (Optional)</Label>
+                <Textarea placeholder="Any additional notes..." value={formData.notes} onChange={e => setFormData({...formData, notes: e.target.value})} />
+              </div>
+
+              <Button type="submit" className="w-full bg-emerald-600 hover:bg-emerald-700" disabled={formData.items.length === 0}>
+                Record Sale (₹{getTotalAmount().toFixed(2)})
+              </Button>
+            </form>
+          </DialogContent>
+        </Dialog>
+      </div>
+
+      {/* Summary Cards */}
+      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+        <Card>
+          <CardContent className="p-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm text-gray-500">Total Sales</p>
+                <p className="text-2xl font-bold">{sales.length}</p>
+              </div>
+              <div className="w-12 h-12 bg-blue-100 rounded-full flex items-center justify-center">
+                <ShoppingCart className="w-6 h-6 text-blue-600" />
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="p-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm text-gray-500">Total Revenue</p>
+                <p className="text-2xl font-bold">₹{totalSalesAmount.toLocaleString()}</p>
+              </div>
+              <div className="w-12 h-12 bg-emerald-100 rounded-full flex items-center justify-center">
+                <DollarSign className="w-6 h-6 text-emerald-600" />
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="p-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm text-gray-500">Total Profit</p>
+                <p className="text-2xl font-bold text-emerald-600">₹{totalProfit.toLocaleString()}</p>
+              </div>
+              <div className="w-12 h-12 bg-green-100 rounded-full flex items-center justify-center">
+                <TrendingUp className="w-6 h-6 text-green-600" />
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="p-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm text-gray-500">Shop Orders</p>
+                <p className="text-2xl font-bold">{shopSales}</p>
+                <p className="text-xs text-gray-400">Admin: {adminSales}</p>
+              </div>
+              <div className="w-12 h-12 bg-purple-100 rounded-full flex items-center justify-center">
+                <Users className="w-6 h-6 text-purple-600" />
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Sales Table */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Sales History</CardTitle>
+        </CardHeader>
+        <CardContent>
+          {sales.length === 0 ? (
+            <div className="text-center py-8">
+              <ShoppingCart className="w-12 h-12 text-gray-300 mx-auto mb-4" />
+              <p className="text-gray-500">No sales recorded yet</p>
+              <p className="text-sm text-gray-400">Click "New Sale" to record your first sale</p>
+            </div>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Date</TableHead>
+                  <TableHead>Customer</TableHead>
+                  <TableHead>Source</TableHead>
+                  <TableHead className="text-center">Items</TableHead>
+                  <TableHead className="text-right">Amount</TableHead>
+                  <TableHead className="text-right">Profit</TableHead>
+                  <TableHead>Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {sales.map(sale => (
+                  <TableRow key={sale.id}>
+                    <TableCell>{new Date(sale.created_at).toLocaleDateString('en-IN')}</TableCell>
+                    <TableCell className="font-medium">{sale.customer_name || 'Walk-in'}</TableCell>
+                    <TableCell>
+                      <Badge variant={sale.source === 'shop' ? 'default' : 'secondary'}>
+                        {sale.source === 'shop' ? '🛒 Shop' : '👤 Admin'}
+                      </Badge>
+                    </TableCell>
+                    <TableCell className="text-center">
+                      <Badge variant="outline">{sale.items?.length || 0} items</Badge>
+                    </TableCell>
+                    <TableCell className="text-right font-semibold">₹{sale.total_amount?.toLocaleString()}</TableCell>
+                    <TableCell className="text-right text-emerald-600 font-semibold">₹{sale.total_profit?.toLocaleString()}</TableCell>
+                    <TableCell>
+                      <Button variant="ghost" size="sm" onClick={() => viewSale(sale)}>
+                        <Eye className="w-4 h-4" />
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* View Sale Dialog */}
+      <Dialog open={viewDialogOpen} onOpenChange={setViewDialogOpen}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Sale Details</DialogTitle>
+            <DialogDescription>
+              {selectedSale && new Date(selectedSale.created_at).toLocaleString('en-IN')}
+            </DialogDescription>
+          </DialogHeader>
+          {selectedSale && (
+            <div className="space-y-4">
+              <div className="flex gap-4">
+                <div className="flex-1 bg-gray-50 p-3 rounded-lg">
+                  <p className="text-sm text-gray-500">Customer</p>
+                  <p className="font-semibold">{selectedSale.customer_name || 'Walk-in'}</p>
+                </div>
+                <div className="flex-1 bg-gray-50 p-3 rounded-lg">
+                  <p className="text-sm text-gray-500">Source</p>
+                  <p className="font-semibold">{selectedSale.source === 'shop' ? '🛒 Online Shop' : '👤 Admin Sale'}</p>
+                </div>
+              </div>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Product</TableHead>
+                    <TableHead className="text-right">Qty</TableHead>
+                    <TableHead className="text-right">Price</TableHead>
+                    <TableHead className="text-right">Total</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {selectedSale.items?.map((item, i) => (
+                    <TableRow key={i}>
+                      <TableCell>{item.product_name}</TableCell>
+                      <TableCell className="text-right">{item.quantity}</TableCell>
+                      <TableCell className="text-right">₹{item.unit_price}</TableCell>
+                      <TableCell className="text-right">₹{item.total_price?.toFixed(2)}</TableCell>
+                    </TableRow>
+                  ))}
+                  <TableRow className="bg-gray-50 font-bold">
+                    <TableCell colSpan={3}>Total Amount</TableCell>
+                    <TableCell className="text-right">₹{selectedSale.total_amount?.toLocaleString()}</TableCell>
+                  </TableRow>
+                  <TableRow className="bg-emerald-50 font-bold">
+                    <TableCell colSpan={3}>Profit</TableCell>
+                    <TableCell className="text-right text-emerald-700">₹{selectedSale.total_profit?.toLocaleString()}</TableCell>
+                  </TableRow>
+                </TableBody>
+              </Table>
+              {selectedSale.notes && (
+                <div className="bg-yellow-50 p-3 rounded-lg">
+                  <p className="text-sm text-gray-500">Notes</p>
+                  <p>{selectedSale.notes}</p>
+                </div>
+              )}
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+};
 const ReportsPage = () => <div className="p-6"><h1 className="text-2xl font-bold mb-4">Reports</h1><p className="text-gray-500">View sales, purchases and stock reports</p></div>;
 const AlertsPage = () => <div className="p-6"><h1 className="text-2xl font-bold mb-4">Low Stock Alerts</h1><p className="text-gray-500">Manage inventory alerts</p></div>;
 
