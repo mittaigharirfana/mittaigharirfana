@@ -2961,7 +2961,7 @@ const ShopSubscriptionsPage = () => {
 
               {/* Delivery Address */}
               <div className="space-y-2">
-                <Label className="text-base font-semibold">5. Delivery Address</Label>
+                <Label className="text-base font-semibold">6. Delivery Address</Label>
                 {addresses.length === 0 ? (
                   <div className="p-4 bg-yellow-50 rounded-lg">
                     <p className="text-yellow-800">No saved addresses. Please add an address first.</p>
