@@ -1499,6 +1499,7 @@ async def create_subscription(
         quantity=sub_data.quantity,
         price_per_unit=product['price'],
         frequency=sub_data.frequency,
+        delivery_time=sub_data.delivery_time,
         address=address,
         start_date=sub_data.start_date,
         next_delivery=sub_data.start_date,
