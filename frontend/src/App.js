@@ -2931,7 +2931,25 @@ const ShopSubscriptionsPage = () => {
 
               {/* Start Date */}
               <div className="space-y-2">
-                <Label className="text-base font-semibold">4. Start Date</Label>
+                <Label className="text-base font-semibold">4. Delivery Time Slot</Label>
+                <div className="grid grid-cols-2 gap-4">
+                  {deliveryTimeSlots.map(slot => (
+                    <div
+                      key={slot.value}
+                      className={`p-4 border-2 rounded-lg cursor-pointer transition-all ${subForm.deliveryTime === slot.value ? 'border-blue-500 bg-blue-50' : 'border-gray-200 hover:border-blue-300'}`}
+                      onClick={() => setSubForm({...subForm, deliveryTime: slot.value})}
+                    >
+                      <div className="text-2xl mb-1">{slot.icon}</div>
+                      <h3 className="font-semibold">{slot.label}</h3>
+                      <p className="text-sm text-blue-600 font-medium">{slot.time}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Start Date */}
+              <div className="space-y-2">
+                <Label className="text-base font-semibold">5. Start Date</Label>
                 <Input 
                   type="date" 
                   value={subForm.startDate} 
