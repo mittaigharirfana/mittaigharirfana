@@ -3014,6 +3014,8 @@ const ShopSubscriptionsPage = () => {
                   <span className="font-medium">{subForm.quantity} Liters</span>
                   <span>Frequency:</span>
                   <span className="font-medium capitalize">{subForm.frequency === 'custom' ? `Custom (${subForm.customDays.length} days/week)` : subForm.frequency}</span>
+                  <span>Delivery Time:</span>
+                  <span className="font-medium">{subForm.deliveryTime === 'morning' ? '🌅 7:00 AM - 9:00 AM' : '🌆 7:00 PM - 8:00 PM'}</span>
                   <span>Per Delivery:</span>
                   <span className="font-medium">₹{price.perDelivery}</span>
                   <span className="text-base font-semibold">Est. Monthly:</span>
