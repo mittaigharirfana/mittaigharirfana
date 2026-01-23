@@ -27,7 +27,9 @@ client = AsyncIOMotorClient(mongo_url)
 db = client[os.environ.get('DB_NAME', 'freshwala_db')]
 
 # JWT Configuration
-SECRET_KEY = os.environ.get('JWT_SECRET', 'freshwala-secret-key-2024')
+SECRET_KEY = os.environ.get('JWT_SECRET')
+if not SECRET_KEY:
+    raise ValueError("JWT_SECRET environment variable is required")
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_HOURS = 24
 
