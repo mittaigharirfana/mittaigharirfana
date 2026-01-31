@@ -2128,6 +2128,173 @@ const SubscriptionManagePage = () => {
     toast.success('Exported to CSV!');
   };
 
+  // Filter and sort customers
+  const filteredCustomers = customers.filter(c => {
+    const matchesSearch = c.name.toLowerCase().includes(searchTerm.toLowerCase()) || 
+                          c.phone.includes(searchTerm) ||
+                          (c.area && c.area.toLowerCase().includes(searchTerm.toLowerCase()));
+    const matchesStatus = filterStatus === 'all' || c.status === filterStatus;
+    const matchesArea = filterArea === 'all' || c.area === filterArea;
+    const matchesTime = filterTime === 'all' || c.delivery_time === filterTime;
+    return matchesSearch && matchesStatus && matchesArea && matchesTime;
+  }).sort((a, b) => {
+    if (sortBy === 'name') return a.name.localeCompare(b.name);
+    if (sortBy === 'area') return (a.area || '').localeCompare(b.area || '');
+    if (sortBy === 'quantity') return b.daily_quantity - a.daily_quantity;
+    if (sortBy === 'amount') return (b.daily_quantity * b.price_per_liter) - (a.daily_quantity * a.price_per_liter);
+    return 0;
+  });
+
+  // Get unique areas for filter
+  const uniqueAreas = [...new Set(customers.map(c => c.area).filter(Boolean))];
+
+  // Calculate analytics
+  const analytics = {
+    totalDailyQuantity: customers.filter(c => c.status === 'active').reduce((sum, c) => sum + c.daily_quantity, 0),
+    totalDailyRevenue: customers.filter(c => c.status === 'active').reduce((sum, c) => sum + (c.daily_quantity * c.price_per_liter), 0),
+    avgQuantityPerCustomer: customers.length > 0 ? (customers.reduce((sum, c) => sum + c.daily_quantity, 0) / customers.length).toFixed(1) : 0,
+    buffaloCustomers: customers.filter(c => c.milk_type === 'buffalo').length,
+    cowCustomers: customers.filter(c => c.milk_type === 'cow').length,
+    morningCustomers: customers.filter(c => c.delivery_time === 'morning').length,
+    eveningCustomers: customers.filter(c => c.delivery_time === 'evening').length,
+    totalAdvanceBalance: customers.reduce((sum, c) => sum + (c.advance_balance || 0), 0),
+    byArea: uniqueAreas.map(area => ({
+      area,
+      count: customers.filter(c => c.area === area).length,
+      quantity: customers.filter(c => c.area === area).reduce((sum, c) => sum + c.daily_quantity, 0)
+    })).sort((a, b) => b.count - a.count)
+  };
+
+  // Send WhatsApp reminder
+  const sendWhatsAppReminder = (customer, bill) => {
+    const message = encodeURIComponent(
+      `🥛 *Freshwala Monthly Bill*\n\n` +
+      `Dear ${customer?.name || bill?.customer_name},\n\n` +
+      `Month: ${bill?.month || selectedMonth}\n` +
+      `Total Deliveries: ${bill?.total_deliveries || '-'}\n` +
+      `Total Quantity: ${bill?.total_quantity || '-'}L\n` +
+      `Amount Due: ₹${bill?.final_amount - (bill?.amount_paid || 0)}\n\n` +
+      `Please clear your dues at the earliest.\n\n` +
+      `Thank you!\n- Freshwala 🥛`
+    );
+    const phone = customer?.phone || '';
+    window.open(`https://wa.me/91${phone}?text=${message}`, '_blank');
+  };
+
+  // Print Invoice
+  const printInvoice = (bill) => {
+    const customer = customers.find(c => c.id === bill.customer_id);
+    const invoiceWindow = window.open('', '_blank');
+    invoiceWindow.document.write(`
+      <!DOCTYPE html>
+      <html>
+      <head>
+        <title>Invoice - ${bill.customer_name}</title>
+        <style>
+          body { font-family: Arial, sans-serif; padding: 20px; max-width: 800px; margin: 0 auto; }
+          .header { text-align: center; border-bottom: 2px solid #10b981; padding-bottom: 20px; margin-bottom: 20px; }
+          .header h1 { color: #10b981; margin: 0; }
+          .details { display: flex; justify-content: space-between; margin-bottom: 20px; }
+          .details div { flex: 1; }
+          table { width: 100%; border-collapse: collapse; margin: 20px 0; }
+          th, td { border: 1px solid #ddd; padding: 12px; text-align: left; }
+          th { background: #10b981; color: white; }
+          .total { font-size: 1.2em; font-weight: bold; text-align: right; margin-top: 20px; }
+          .footer { text-align: center; margin-top: 40px; padding-top: 20px; border-top: 1px solid #ddd; color: #666; }
+          @media print { body { print-color-adjust: exact; -webkit-print-color-adjust: exact; } }
+        </style>
+      </head>
+      <body>
+        <div class="header">
+          <h1>🥛 FRESHWALA</h1>
+          <p>Fresh Dairy Delivery</p>
+          <p>📞 8125995777 | 📧 info@freshwala.online</p>
+        </div>
+        
+        <h2 style="text-align: center;">MONTHLY INVOICE</h2>
+        
+        <div class="details">
+          <div>
+            <strong>Bill To:</strong><br>
+            ${bill.customer_name}<br>
+            ${customer?.phone || ''}<br>
+            ${customer?.address || ''}
+          </div>
+          <div style="text-align: right;">
+            <strong>Invoice Details:</strong><br>
+            Month: ${bill.month}<br>
+            Date: ${new Date().toLocaleDateString('en-IN')}<br>
+            Status: ${bill.payment_status.toUpperCase()}
+          </div>
+        </div>
+        
+        <table>
+          <tr>
+            <th>Description</th>
+            <th>Quantity</th>
+            <th>Rate</th>
+            <th>Amount</th>
+          </tr>
+          <tr>
+            <td>${customer?.milk_type?.charAt(0).toUpperCase() + customer?.milk_type?.slice(1) || 'Buffalo'} Milk Delivery (${bill.total_deliveries} days)</td>
+            <td>${bill.total_quantity} Liters</td>
+            <td>₹${customer?.price_per_liter || 100}/L</td>
+            <td>₹${bill.total_amount}</td>
+          </tr>
+          ${bill.advance_used > 0 ? `
+          <tr>
+            <td colspan="3" style="text-align: right;">Advance Adjusted</td>
+            <td style="color: green;">-₹${bill.advance_used}</td>
+          </tr>
+          ` : ''}
+          ${bill.amount_paid > 0 ? `
+          <tr>
+            <td colspan="3" style="text-align: right;">Amount Paid</td>
+            <td style="color: green;">-₹${bill.amount_paid}</td>
+          </tr>
+          ` : ''}
+        </table>
+        
+        <div class="total">
+          <p>Total Amount: ₹${bill.total_amount}</p>
+          ${bill.advance_used > 0 ? `<p>Advance Used: -₹${bill.advance_used}</p>` : ''}
+          ${bill.amount_paid > 0 ? `<p>Amount Paid: -₹${bill.amount_paid}</p>` : ''}
+          <p style="color: ${bill.payment_status === 'paid' ? '#10b981' : '#ef4444'};">
+            Balance Due: ₹${bill.final_amount - (bill.amount_paid || 0)}
+          </p>
+        </div>
+        
+        <div class="footer">
+          <p>Thank you for choosing Freshwala! 🥛</p>
+          <p>For queries, contact us at 8125995777</p>
+        </div>
+        
+        <script>window.onload = function() { window.print(); }</script>
+      </body>
+      </html>
+    `);
+    invoiceWindow.document.close();
+  };
+
+  // Bulk actions
+  const bulkPauseAll = async () => {
+    if (!window.confirm('Pause all active customers?')) return;
+    for (const c of customers.filter(c => c.status === 'active')) {
+      await axios.put(`${API}/regular-customers/${c.id}`, { status: 'paused' });
+    }
+    toast.success('All customers paused');
+    fetchData();
+  };
+
+  const bulkResumeAll = async () => {
+    if (!window.confirm('Resume all paused customers?')) return;
+    for (const c of customers.filter(c => c.status === 'paused')) {
+      await axios.put(`${API}/regular-customers/${c.id}`, { status: 'active' });
+    }
+    toast.success('All customers resumed');
+    fetchData();
+  };
+
   if (loading) return <div className="flex items-center justify-center h-64"><div className="animate-spin rounded-full h-12 w-12 border-b-2 border-emerald-600"></div></div>;
 
   return (
