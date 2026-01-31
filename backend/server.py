@@ -1025,6 +1025,347 @@ async def get_stock_report(current_user: dict = Depends(get_current_user)):
         "total_value": round(sum(p['stock_quantity'] * p['cost_price'] for p in products), 2)
     }
 
+# ============== REGULAR SUBSCRIPTION CUSTOMERS ==============
+
+@api_router.get("/regular-customers")
+async def get_regular_customers(
+    status: Optional[str] = None,
+    current_user: dict = Depends(get_current_user)
+):
+    query = {}
+    if status:
+        query["status"] = status
+    customers = await db.regular_customers.find(query, {"_id": 0}).sort("name", 1).to_list(1000)
+    return customers
+
+@api_router.post("/regular-customers")
+async def create_regular_customer(
+    customer_data: RegularCustomerCreate,
+    current_user: dict = Depends(get_current_user)
+):
+    customer = RegularCustomer(**customer_data.model_dump())
+    await db.regular_customers.insert_one(customer.model_dump())
+    return {k: v for k, v in customer.model_dump().items() if k != '_id'}
+
+@api_router.get("/regular-customers/{customer_id}")
+async def get_regular_customer(
+    customer_id: str,
+    current_user: dict = Depends(get_current_user)
+):
+    customer = await db.regular_customers.find_one({"id": customer_id}, {"_id": 0})
+    if not customer:
+        raise HTTPException(status_code=404, detail="Customer not found")
+    return customer
+
+@api_router.put("/regular-customers/{customer_id}")
+async def update_regular_customer(
+    customer_id: str,
+    update_data: RegularCustomerUpdate,
+    current_user: dict = Depends(get_current_user)
+):
+    update_dict = {k: v for k, v in update_data.model_dump().items() if v is not None}
+    if not update_dict:
+        raise HTTPException(status_code=400, detail="No data to update")
+    
+    result = await db.regular_customers.update_one(
+        {"id": customer_id},
+        {"$set": update_dict}
+    )
+    if result.matched_count == 0:
+        raise HTTPException(status_code=404, detail="Customer not found")
+    return {"message": "Customer updated successfully"}
+
+@api_router.delete("/regular-customers/{customer_id}")
+async def delete_regular_customer(
+    customer_id: str,
+    current_user: dict = Depends(get_current_user)
+):
+    result = await db.regular_customers.delete_one({"id": customer_id})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Customer not found")
+    return {"message": "Customer deleted successfully"}
+
+# Daily Deliveries
+@api_router.get("/daily-deliveries")
+async def get_daily_deliveries(
+    date: Optional[str] = None,
+    customer_id: Optional[str] = None,
+    current_user: dict = Depends(get_current_user)
+):
+    query = {}
+    if date:
+        query["date"] = date
+    if customer_id:
+        query["customer_id"] = customer_id
+    deliveries = await db.daily_deliveries.find(query, {"_id": 0}).sort("created_at", -1).to_list(1000)
+    return deliveries
+
+@api_router.post("/daily-deliveries/mark-all")
+async def mark_all_deliveries(
+    date: str,
+    current_user: dict = Depends(get_current_user)
+):
+    """Mark deliveries for all active customers for a specific date"""
+    # Get all active customers
+    customers = await db.regular_customers.find({"status": "active"}, {"_id": 0}).to_list(1000)
+    
+    deliveries_created = 0
+    for customer in customers:
+        # Check if delivery already exists for this date
+        existing = await db.daily_deliveries.find_one({
+            "customer_id": customer["id"],
+            "date": date
+        })
+        if existing:
+            continue
+        
+        delivery = DailyDelivery(
+            customer_id=customer["id"],
+            customer_name=customer["name"],
+            quantity=customer["daily_quantity"],
+            price_per_liter=customer["price_per_liter"],
+            amount=customer["daily_quantity"] * customer["price_per_liter"],
+            date=date,
+            delivery_time=customer["delivery_time"],
+            status="delivered"
+        )
+        await db.daily_deliveries.insert_one(delivery.model_dump())
+        deliveries_created += 1
+    
+    return {"message": f"Marked {deliveries_created} deliveries for {date}", "count": deliveries_created}
+
+@api_router.post("/daily-deliveries")
+async def create_daily_delivery(
+    delivery_data: DailyDeliveryCreate,
+    current_user: dict = Depends(get_current_user)
+):
+    customer = await db.regular_customers.find_one({"id": delivery_data.customer_id}, {"_id": 0})
+    if not customer:
+        raise HTTPException(status_code=404, detail="Customer not found")
+    
+    # Check if delivery already exists
+    existing = await db.daily_deliveries.find_one({
+        "customer_id": delivery_data.customer_id,
+        "date": delivery_data.date
+    })
+    if existing:
+        raise HTTPException(status_code=400, detail="Delivery already exists for this date")
+    
+    delivery = DailyDelivery(
+        customer_id=customer["id"],
+        customer_name=customer["name"],
+        quantity=delivery_data.quantity,
+        price_per_liter=customer["price_per_liter"],
+        amount=delivery_data.quantity * customer["price_per_liter"],
+        date=delivery_data.date,
+        delivery_time=customer["delivery_time"],
+        notes=delivery_data.notes
+    )
+    await db.daily_deliveries.insert_one(delivery.model_dump())
+    return {k: v for k, v in delivery.model_dump().items() if k != '_id'}
+
+@api_router.put("/daily-deliveries/{delivery_id}/status")
+async def update_delivery_status(
+    delivery_id: str,
+    status: str,
+    current_user: dict = Depends(get_current_user)
+):
+    valid_statuses = ["delivered", "missed", "paused"]
+    if status not in valid_statuses:
+        raise HTTPException(status_code=400, detail=f"Invalid status. Must be one of: {valid_statuses}")
+    
+    result = await db.daily_deliveries.update_one(
+        {"id": delivery_id},
+        {"$set": {"status": status}}
+    )
+    if result.matched_count == 0:
+        raise HTTPException(status_code=404, detail="Delivery not found")
+    return {"message": f"Delivery status updated to {status}"}
+
+@api_router.delete("/daily-deliveries/{delivery_id}")
+async def delete_daily_delivery(
+    delivery_id: str,
+    current_user: dict = Depends(get_current_user)
+):
+    result = await db.daily_deliveries.delete_one({"id": delivery_id})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Delivery not found")
+    return {"message": "Delivery deleted successfully"}
+
+# Monthly Bills
+@api_router.get("/monthly-bills")
+async def get_monthly_bills(
+    month: Optional[str] = None,
+    customer_id: Optional[str] = None,
+    payment_status: Optional[str] = None,
+    current_user: dict = Depends(get_current_user)
+):
+    query = {}
+    if month:
+        query["month"] = month
+    if customer_id:
+        query["customer_id"] = customer_id
+    if payment_status:
+        query["payment_status"] = payment_status
+    bills = await db.monthly_bills.find(query, {"_id": 0}).sort("created_at", -1).to_list(1000)
+    return bills
+
+@api_router.post("/monthly-bills/generate")
+async def generate_monthly_bills(
+    month: str,
+    current_user: dict = Depends(get_current_user)
+):
+    """Generate monthly bills for all customers based on their deliveries"""
+    # Get all deliveries for the month
+    start_date = f"{month}-01"
+    if month.endswith("01") or month.endswith("03") or month.endswith("05") or month.endswith("07") or month.endswith("08") or month.endswith("10") or month.endswith("12"):
+        end_date = f"{month}-31"
+    elif month.endswith("02"):
+        end_date = f"{month}-29"
+    else:
+        end_date = f"{month}-30"
+    
+    customers = await db.regular_customers.find({}, {"_id": 0}).to_list(1000)
+    bills_created = 0
+    
+    for customer in customers:
+        # Check if bill already exists
+        existing_bill = await db.monthly_bills.find_one({
+            "customer_id": customer["id"],
+            "month": month
+        })
+        if existing_bill:
+            continue
+        
+        # Get deliveries for this customer in this month
+        deliveries = await db.daily_deliveries.find({
+            "customer_id": customer["id"],
+            "date": {"$gte": start_date, "$lte": end_date},
+            "status": "delivered"
+        }, {"_id": 0}).to_list(100)
+        
+        if not deliveries:
+            continue
+        
+        total_quantity = sum(d["quantity"] for d in deliveries)
+        total_amount = sum(d["amount"] for d in deliveries)
+        
+        # Check advance balance
+        advance_used = min(customer.get("advance_balance", 0), total_amount)
+        final_amount = total_amount - advance_used
+        
+        bill = MonthlyBill(
+            customer_id=customer["id"],
+            customer_name=customer["name"],
+            month=month,
+            total_deliveries=len(deliveries),
+            total_quantity=total_quantity,
+            total_amount=total_amount,
+            advance_used=advance_used,
+            final_amount=final_amount,
+            payment_status="pending" if final_amount > 0 else "paid"
+        )
+        await db.monthly_bills.insert_one(bill.model_dump())
+        
+        # Deduct advance if used
+        if advance_used > 0:
+            await db.regular_customers.update_one(
+                {"id": customer["id"]},
+                {"$inc": {"advance_balance": -advance_used}}
+            )
+        
+        bills_created += 1
+    
+    return {"message": f"Generated {bills_created} bills for {month}", "count": bills_created}
+
+@api_router.get("/monthly-bills/{bill_id}")
+async def get_monthly_bill(
+    bill_id: str,
+    current_user: dict = Depends(get_current_user)
+):
+    bill = await db.monthly_bills.find_one({"id": bill_id}, {"_id": 0})
+    if not bill:
+        raise HTTPException(status_code=404, detail="Bill not found")
+    
+    # Get deliveries for this bill
+    customer = await db.regular_customers.find_one({"id": bill["customer_id"]}, {"_id": 0})
+    start_date = f"{bill['month']}-01"
+    end_date = f"{bill['month']}-31"
+    deliveries = await db.daily_deliveries.find({
+        "customer_id": bill["customer_id"],
+        "date": {"$gte": start_date, "$lte": end_date}
+    }, {"_id": 0}).sort("date", 1).to_list(100)
+    
+    return {**bill, "customer": customer, "deliveries": deliveries}
+
+# Payments
+@api_router.post("/payments")
+async def record_payment(
+    payment_data: PaymentCreate,
+    current_user: dict = Depends(get_current_user)
+):
+    customer = await db.regular_customers.find_one({"id": payment_data.customer_id}, {"_id": 0})
+    if not customer:
+        raise HTTPException(status_code=404, detail="Customer not found")
+    
+    if payment_data.payment_type == "advance":
+        # Add to advance balance
+        await db.regular_customers.update_one(
+            {"id": payment_data.customer_id},
+            {"$inc": {"advance_balance": payment_data.amount}}
+        )
+        return {"message": f"Added ₹{payment_data.amount} to advance balance"}
+    
+    elif payment_data.payment_type == "monthly" and payment_data.month:
+        # Update monthly bill
+        bill = await db.monthly_bills.find_one({
+            "customer_id": payment_data.customer_id,
+            "month": payment_data.month
+        })
+        if not bill:
+            raise HTTPException(status_code=404, detail="Bill not found for this month")
+        
+        new_amount_paid = bill.get("amount_paid", 0) + payment_data.amount
+        new_status = "paid" if new_amount_paid >= bill["final_amount"] else "partial"
+        
+        await db.monthly_bills.update_one(
+            {"id": bill["id"]},
+            {"$set": {
+                "amount_paid": new_amount_paid,
+                "payment_status": new_status,
+                "payment_date": datetime.now(timezone.utc).strftime("%Y-%m-%d")
+            }}
+        )
+        return {"message": f"Payment of ₹{payment_data.amount} recorded for {payment_data.month}"}
+    
+    raise HTTPException(status_code=400, detail="Invalid payment type or missing month for monthly payment")
+
+@api_router.get("/regular-customers/summary")
+async def get_customers_summary(
+    current_user: dict = Depends(get_current_user)
+):
+    customers = await db.regular_customers.find({}, {"_id": 0}).to_list(1000)
+    active = len([c for c in customers if c.get("status") == "active"])
+    paused = len([c for c in customers if c.get("status") == "paused"])
+    
+    # Get current month bills
+    current_month = datetime.now().strftime("%Y-%m")
+    bills = await db.monthly_bills.find({"month": current_month}, {"_id": 0}).to_list(1000)
+    pending_amount = sum(b["final_amount"] - b.get("amount_paid", 0) for b in bills if b["payment_status"] != "paid")
+    
+    # Today's deliveries
+    today = datetime.now().strftime("%Y-%m-%d")
+    today_deliveries = await db.daily_deliveries.count_documents({"date": today, "status": "delivered"})
+    
+    return {
+        "total_customers": len(customers),
+        "active_customers": active,
+        "paused_customers": paused,
+        "pending_amount": pending_amount,
+        "today_deliveries": today_deliveries,
+        "current_month": current_month
+    }
+
 # ============== CUSTOMER ORDERS (Admin View) ==============
 
 @api_router.get("/customer-orders")
