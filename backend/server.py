@@ -183,6 +183,91 @@ class SubscriptionPlan(BaseModel):
     status: str = "active"  # active, paused, cancelled
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
+# ============== REGULAR SUBSCRIPTION CUSTOMERS ==============
+class RegularCustomerCreate(BaseModel):
+    name: str
+    phone: str
+    address: str
+    area: Optional[str] = None
+    milk_type: str = "buffalo"  # buffalo, cow
+    daily_quantity: float = 1.0  # in liters
+    delivery_time: str = "morning"  # morning (7-9am), evening (7-8pm)
+    price_per_liter: float = 100.0
+    start_date: str
+    notes: Optional[str] = None
+
+class RegularCustomerUpdate(BaseModel):
+    name: Optional[str] = None
+    phone: Optional[str] = None
+    address: Optional[str] = None
+    area: Optional[str] = None
+    milk_type: Optional[str] = None
+    daily_quantity: Optional[float] = None
+    delivery_time: Optional[str] = None
+    price_per_liter: Optional[float] = None
+    status: Optional[str] = None
+    notes: Optional[str] = None
+
+class RegularCustomer(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    name: str
+    phone: str
+    address: str
+    area: Optional[str] = None
+    milk_type: str = "buffalo"
+    daily_quantity: float = 1.0
+    delivery_time: str = "morning"
+    price_per_liter: float = 100.0
+    start_date: str
+    status: str = "active"  # active, paused, cancelled
+    notes: Optional[str] = None
+    advance_balance: float = 0.0  # advance payment balance
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+class DailyDeliveryCreate(BaseModel):
+    customer_id: str
+    quantity: float
+    date: str  # YYYY-MM-DD
+    notes: Optional[str] = None
+
+class DailyDelivery(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    customer_id: str
+    customer_name: str
+    quantity: float
+    price_per_liter: float
+    amount: float
+    date: str
+    delivery_time: str
+    status: str = "delivered"  # delivered, missed, paused
+    notes: Optional[str] = None
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+class MonthlyBill(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    customer_id: str
+    customer_name: str
+    month: str  # YYYY-MM
+    total_deliveries: int
+    total_quantity: float
+    total_amount: float
+    advance_used: float = 0.0
+    final_amount: float
+    payment_status: str = "pending"  # pending, partial, paid
+    amount_paid: float = 0.0
+    payment_date: Optional[str] = None
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+class PaymentCreate(BaseModel):
+    customer_id: str
+    amount: float
+    payment_type: str = "monthly"  # monthly, advance
+    month: Optional[str] = None  # for monthly payments
+    notes: Optional[str] = None
+
 # Product Models
 class ProductBase(BaseModel):
     name: str
