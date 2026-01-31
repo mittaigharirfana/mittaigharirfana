@@ -2467,6 +2467,7 @@ const SubscriptionManagePage = () => {
             </Table>
           </CardContent>
         </Card>
+        </div>
       )}
 
       {/* Daily Deliveries Tab */}
