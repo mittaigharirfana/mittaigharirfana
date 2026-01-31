@@ -2509,6 +2509,9 @@ const SubscriptionManagePage = () => {
             <Button onClick={generateBills} className="bg-emerald-600 hover:bg-emerald-700">
               <FileText className="w-4 h-4 mr-2" />Generate Bills for {selectedMonth}
             </Button>
+            <div className="ml-auto text-sm text-gray-500">
+              Total Due: <span className="font-bold text-red-600">₹{bills.filter(b => b.payment_status !== 'paid').reduce((sum, b) => sum + b.final_amount - (b.amount_paid || 0), 0).toLocaleString()}</span>
+            </div>
           </div>
           <Card>
             <CardContent className="p-0">
@@ -2531,19 +2534,158 @@ const SubscriptionManagePage = () => {
                         </Badge>
                       </TableCell>
                       <TableCell>
-                        {bill.payment_status !== 'paid' && (
-                          <Button size="sm" variant="outline" onClick={() => {
-                            const amt = prompt(`Enter payment amount for ${bill.customer_name} (Due: ₹${bill.final_amount - (bill.amount_paid || 0)})`);
-                            if (amt) recordPayment(bill.customer_id, amt, 'monthly', bill.month);
-                          }}>
-                            <DollarSign className="w-4 h-4 mr-1" />Pay
+                        <div className="flex gap-1">
+                          {bill.payment_status !== 'paid' && (
+                            <>
+                              <Button size="sm" variant="outline" onClick={() => {
+                                const amt = prompt(`Enter payment amount for ${bill.customer_name} (Due: ₹${bill.final_amount - (bill.amount_paid || 0)})`);
+                                if (amt) recordPayment(bill.customer_id, amt, 'monthly', bill.month);
+                              }} title="Record Payment">
+                                <DollarSign className="w-4 h-4" />
+                              </Button>
+                              <Button size="sm" variant="outline" onClick={() => sendWhatsAppReminder(customers.find(c => c.id === bill.customer_id), bill)} title="WhatsApp Reminder" className="text-green-600">
+                                📱
+                              </Button>
+                            </>
+                          )}
+                          <Button size="sm" variant="outline" onClick={() => printInvoice(bill)} title="Print Invoice">
+                            🖨️
                           </Button>
-                        )}
+                        </div>
                       </TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
               </Table>
+            </CardContent>
+          </Card>
+        </div>
+      )}
+
+      {/* Analytics Tab */}
+      {activeTab === 'analytics' && (
+        <div className="space-y-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+            <Card className="bg-gradient-to-br from-blue-500 to-blue-600 text-white">
+              <CardContent className="p-4">
+                <p className="text-blue-100 text-sm">Monthly Revenue (Est.)</p>
+                <p className="text-3xl font-bold">₹{(analytics.totalDailyRevenue * 30).toLocaleString()}</p>
+                <p className="text-blue-200 text-xs mt-1">Based on {analytics.totalDailyQuantity}L/day</p>
+              </CardContent>
+            </Card>
+            <Card className="bg-gradient-to-br from-emerald-500 to-emerald-600 text-white">
+              <CardContent className="p-4">
+                <p className="text-emerald-100 text-sm">Avg. Quantity/Customer</p>
+                <p className="text-3xl font-bold">{analytics.avgQuantityPerCustomer}L</p>
+                <p className="text-emerald-200 text-xs mt-1">Per day</p>
+              </CardContent>
+            </Card>
+            <Card className="bg-gradient-to-br from-purple-500 to-purple-600 text-white">
+              <CardContent className="p-4">
+                <p className="text-purple-100 text-sm">Total Advance Collected</p>
+                <p className="text-3xl font-bold">₹{analytics.totalAdvanceBalance.toLocaleString()}</p>
+                <p className="text-purple-200 text-xs mt-1">From all customers</p>
+              </CardContent>
+            </Card>
+            <Card className="bg-gradient-to-br from-orange-500 to-orange-600 text-white">
+              <CardContent className="p-4">
+                <p className="text-orange-100 text-sm">Pending Collection</p>
+                <p className="text-3xl font-bold">₹{(summary.pending_amount || 0).toLocaleString()}</p>
+                <p className="text-orange-200 text-xs mt-1">This month</p>
+              </CardContent>
+            </Card>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            {/* Milk Type Distribution */}
+            <Card>
+              <CardHeader><CardTitle>Milk Type Distribution</CardTitle></CardHeader>
+              <CardContent>
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between">
+                    <span className="flex items-center gap-2">🐃 Buffalo Milk</span>
+                    <span className="font-bold">{analytics.buffaloCustomers} customers</span>
+                  </div>
+                  <div className="w-full bg-gray-200 rounded-full h-4">
+                    <div className="bg-blue-600 h-4 rounded-full" style={{width: `${customers.length > 0 ? (analytics.buffaloCustomers / customers.length * 100) : 0}%`}}></div>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="flex items-center gap-2">🐄 Cow Milk</span>
+                    <span className="font-bold">{analytics.cowCustomers} customers</span>
+                  </div>
+                  <div className="w-full bg-gray-200 rounded-full h-4">
+                    <div className="bg-emerald-600 h-4 rounded-full" style={{width: `${customers.length > 0 ? (analytics.cowCustomers / customers.length * 100) : 0}%`}}></div>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Delivery Time Distribution */}
+            <Card>
+              <CardHeader><CardTitle>Delivery Time Distribution</CardTitle></CardHeader>
+              <CardContent>
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between">
+                    <span className="flex items-center gap-2">🌅 Morning (7-9 AM)</span>
+                    <span className="font-bold">{analytics.morningCustomers} customers</span>
+                  </div>
+                  <div className="w-full bg-gray-200 rounded-full h-4">
+                    <div className="bg-orange-500 h-4 rounded-full" style={{width: `${customers.length > 0 ? (analytics.morningCustomers / customers.length * 100) : 0}%`}}></div>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="flex items-center gap-2">🌆 Evening (7-8 PM)</span>
+                    <span className="font-bold">{analytics.eveningCustomers} customers</span>
+                  </div>
+                  <div className="w-full bg-gray-200 rounded-full h-4">
+                    <div className="bg-purple-500 h-4 rounded-full" style={{width: `${customers.length > 0 ? (analytics.eveningCustomers / customers.length * 100) : 0}%`}}></div>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Area-wise Distribution */}
+            <Card className="lg:col-span-2">
+              <CardHeader><CardTitle>Area-wise Customer Distribution</CardTitle></CardHeader>
+              <CardContent>
+                {analytics.byArea.length === 0 ? (
+                  <p className="text-center text-gray-500 py-4">No area data available. Add areas to customers to see distribution.</p>
+                ) : (
+                  <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+                    {analytics.byArea.map((item, i) => (
+                      <div key={item.area} className="p-4 bg-gray-50 rounded-lg">
+                        <p className="font-semibold text-gray-800">{item.area}</p>
+                        <p className="text-2xl font-bold text-emerald-600">{item.count}</p>
+                        <p className="text-sm text-gray-500">{item.quantity}L/day</p>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </div>
+
+          {/* Quick Stats */}
+          <Card className="bg-gradient-to-r from-gray-50 to-gray-100">
+            <CardHeader><CardTitle>📊 Quick Stats Summary</CardTitle></CardHeader>
+            <CardContent>
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-center">
+                <div className="p-4">
+                  <p className="text-3xl font-bold text-gray-800">{customers.length}</p>
+                  <p className="text-sm text-gray-500">Total Customers</p>
+                </div>
+                <div className="p-4">
+                  <p className="text-3xl font-bold text-blue-600">{analytics.totalDailyQuantity}L</p>
+                  <p className="text-sm text-gray-500">Daily Delivery</p>
+                </div>
+                <div className="p-4">
+                  <p className="text-3xl font-bold text-emerald-600">₹{analytics.totalDailyRevenue}</p>
+                  <p className="text-sm text-gray-500">Daily Revenue</p>
+                </div>
+                <div className="p-4">
+                  <p className="text-3xl font-bold text-purple-600">₹{(analytics.totalDailyRevenue * 30).toLocaleString()}</p>
+                  <p className="text-sm text-gray-500">Monthly Revenue</p>
+                </div>
+              </div>
             </CardContent>
           </Card>
         </div>
