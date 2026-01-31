@@ -2340,19 +2340,25 @@ const SubscriptionManagePage = () => {
         </div>
       </div>
 
-      {/* Summary Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
+      {/* Enhanced Summary Cards */}
+      <div className="grid grid-cols-2 md:grid-cols-6 gap-4">
         <Card><CardContent className="p-4"><p className="text-sm text-gray-500">Total Customers</p><p className="text-2xl font-bold">{summary.total_customers || 0}</p></CardContent></Card>
         <Card className="border-emerald-300"><CardContent className="p-4"><p className="text-sm text-gray-500">Active</p><p className="text-2xl font-bold text-emerald-600">{summary.active_customers || 0}</p></CardContent></Card>
-        <Card className="border-yellow-300"><CardContent className="p-4"><p className="text-sm text-gray-500">Paused</p><p className="text-2xl font-bold text-yellow-600">{summary.paused_customers || 0}</p></CardContent></Card>
-        <Card><CardContent className="p-4"><p className="text-sm text-gray-500">Today's Deliveries</p><p className="text-2xl font-bold text-blue-600">{summary.today_deliveries || 0}</p></CardContent></Card>
+        <Card><CardContent className="p-4"><p className="text-sm text-gray-500">Daily Quantity</p><p className="text-2xl font-bold text-blue-600">{analytics.totalDailyQuantity}L</p></CardContent></Card>
+        <Card><CardContent className="p-4"><p className="text-sm text-gray-500">Daily Revenue</p><p className="text-2xl font-bold text-emerald-600">₹{analytics.totalDailyRevenue.toLocaleString()}</p></CardContent></Card>
+        <Card><CardContent className="p-4"><p className="text-sm text-gray-500">Advance Balance</p><p className="text-2xl font-bold text-purple-600">₹{analytics.totalAdvanceBalance.toLocaleString()}</p></CardContent></Card>
         <Card className="border-red-300"><CardContent className="p-4"><p className="text-sm text-gray-500">Pending Amount</p><p className="text-2xl font-bold text-red-600">₹{summary.pending_amount?.toLocaleString() || 0}</p></CardContent></Card>
       </div>
 
       {/* Tabs */}
-      <div className="flex gap-2 border-b">
-        {[{ id: 'customers', label: 'Customers', icon: Users }, { id: 'deliveries', label: 'Daily Deliveries', icon: Truck }, { id: 'bills', label: 'Monthly Bills', icon: FileText }].map(tab => (
-          <button key={tab.id} onClick={() => setActiveTab(tab.id)} className={`flex items-center gap-2 px-4 py-2 border-b-2 transition-colors ${activeTab === tab.id ? 'border-emerald-600 text-emerald-600' : 'border-transparent text-gray-500 hover:text-gray-700'}`}>
+      <div className="flex gap-2 border-b overflow-x-auto">
+        {[
+          { id: 'customers', label: 'Customers', icon: Users }, 
+          { id: 'deliveries', label: 'Daily Deliveries', icon: Truck }, 
+          { id: 'bills', label: 'Monthly Bills', icon: FileText },
+          { id: 'analytics', label: 'Analytics', icon: BarChart3 }
+        ].map(tab => (
+          <button key={tab.id} onClick={() => setActiveTab(tab.id)} className={`flex items-center gap-2 px-4 py-2 border-b-2 transition-colors whitespace-nowrap ${activeTab === tab.id ? 'border-emerald-600 text-emerald-600' : 'border-transparent text-gray-500 hover:text-gray-700'}`}>
             <tab.icon className="w-4 h-4" />{tab.label}
           </button>
         ))}
@@ -2360,44 +2366,89 @@ const SubscriptionManagePage = () => {
 
       {/* Customers Tab */}
       {activeTab === 'customers' && (
-        <Card>
-          <CardContent className="p-0">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Customer</TableHead><TableHead>Contact</TableHead><TableHead>Subscription</TableHead>
-                  <TableHead className="text-right">Daily Rate</TableHead><TableHead className="text-right">Advance</TableHead>
-                  <TableHead>Status</TableHead><TableHead>Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {customers.length === 0 ? <TableRow><TableCell colSpan={7} className="text-center py-8 text-gray-500">No customers yet. Add your first customer!</TableCell></TableRow> : 
-                customers.map(customer => (
-                  <TableRow key={customer.id} className={customer.status === 'paused' ? 'bg-yellow-50' : ''}>
-                    <TableCell>
-                      <div className="font-medium">{customer.name}</div>
-                      <div className="text-xs text-gray-500">{customer.area || customer.address.slice(0, 30)}...</div>
-                    </TableCell>
-                    <TableCell>
-                      <div className="text-sm">{customer.phone}</div>
-                      <a href={`https://wa.me/91${customer.phone}`} target="_blank" rel="noreferrer" className="text-xs text-green-600 hover:underline">WhatsApp</a>
-                    </TableCell>
-                    <TableCell>
-                      <div className="text-sm capitalize">{customer.milk_type} - {customer.daily_quantity}L</div>
-                      <div className="text-xs text-gray-500">{customer.delivery_time === 'morning' ? '🌅 7-9 AM' : '🌆 7-8 PM'}</div>
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <div className="font-medium">₹{customer.daily_quantity * customer.price_per_liter}</div>
-                      <div className="text-xs text-gray-500">@₹{customer.price_per_liter}/L</div>
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <span className={customer.advance_balance > 0 ? 'text-emerald-600 font-medium' : 'text-gray-400'}>
-                        ₹{customer.advance_balance || 0}
-                      </span>
-                    </TableCell>
-                    <TableCell>
-                      <Badge variant={customer.status === 'active' ? 'default' : 'secondary'} className={customer.status === 'active' ? 'bg-emerald-600' : ''}>
-                        {customer.status}
+        <div className="space-y-4">
+          {/* Search and Filters */}
+          <div className="flex flex-wrap gap-3 items-center bg-gray-50 p-4 rounded-lg">
+            <div className="flex-1 min-w-[200px]">
+              <Input placeholder="🔍 Search by name, phone, area..." value={searchTerm} onChange={e => setSearchTerm(e.target.value)} />
+            </div>
+            <Select value={filterStatus} onValueChange={setFilterStatus}>
+              <SelectTrigger className="w-32"><SelectValue placeholder="Status" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Status</SelectItem>
+                <SelectItem value="active">Active</SelectItem>
+                <SelectItem value="paused">Paused</SelectItem>
+              </SelectContent>
+            </Select>
+            <Select value={filterArea} onValueChange={setFilterArea}>
+              <SelectTrigger className="w-36"><SelectValue placeholder="Area" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Areas</SelectItem>
+                {uniqueAreas.map(area => <SelectItem key={area} value={area}>{area}</SelectItem>)}
+              </SelectContent>
+            </Select>
+            <Select value={filterTime} onValueChange={setFilterTime}>
+              <SelectTrigger className="w-32"><SelectValue placeholder="Time" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Times</SelectItem>
+                <SelectItem value="morning">🌅 Morning</SelectItem>
+                <SelectItem value="evening">🌆 Evening</SelectItem>
+              </SelectContent>
+            </Select>
+            <Select value={sortBy} onValueChange={setSortBy}>
+              <SelectTrigger className="w-32"><SelectValue placeholder="Sort" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="name">Name</SelectItem>
+                <SelectItem value="area">Area</SelectItem>
+                <SelectItem value="quantity">Quantity</SelectItem>
+                <SelectItem value="amount">Amount</SelectItem>
+              </SelectContent>
+            </Select>
+            <div className="flex gap-2">
+              <Button variant="outline" size="sm" onClick={bulkPauseAll} title="Pause All">⏸️</Button>
+              <Button variant="outline" size="sm" onClick={bulkResumeAll} title="Resume All">▶️</Button>
+            </div>
+          </div>
+          <p className="text-sm text-gray-500">Showing {filteredCustomers.length} of {customers.length} customers</p>
+          
+          <Card>
+            <CardContent className="p-0">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Customer</TableHead><TableHead>Contact</TableHead><TableHead>Subscription</TableHead>
+                    <TableHead className="text-right">Daily Rate</TableHead><TableHead className="text-right">Advance</TableHead>
+                    <TableHead>Status</TableHead><TableHead>Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {filteredCustomers.length === 0 ? <TableRow><TableCell colSpan={7} className="text-center py-8 text-gray-500">No customers found</TableCell></TableRow> : 
+                  filteredCustomers.map(customer => (
+                    <TableRow key={customer.id} className={customer.status === 'paused' ? 'bg-yellow-50' : ''}>
+                      <TableCell>
+                        <div className="font-medium">{customer.name}</div>
+                        <div className="text-xs text-gray-500">{customer.area || customer.address.slice(0, 30)}...</div>
+                      </TableCell>
+                      <TableCell>
+                        <div className="text-sm">{customer.phone}</div>
+                        <a href={`https://wa.me/91${customer.phone}`} target="_blank" rel="noreferrer" className="text-xs text-green-600 hover:underline">WhatsApp</a>
+                      </TableCell>
+                      <TableCell>
+                        <div className="text-sm capitalize">{customer.milk_type} - {customer.daily_quantity}L</div>
+                        <div className="text-xs text-gray-500">{customer.delivery_time === 'morning' ? '🌅 7-9 AM' : '🌆 7-8 PM'}</div>
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <div className="font-medium">₹{customer.daily_quantity * customer.price_per_liter}</div>
+                        <div className="text-xs text-gray-500">@₹{customer.price_per_liter}/L</div>
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <span className={customer.advance_balance > 0 ? 'text-emerald-600 font-medium' : 'text-gray-400'}>
+                          ₹{customer.advance_balance || 0}
+                        </span>
+                      </TableCell>
+                      <TableCell>
+                        <Badge variant={customer.status === 'active' ? 'default' : 'secondary'} className={customer.status === 'active' ? 'bg-emerald-600' : ''}>
+                          {customer.status}
                       </Badge>
                     </TableCell>
                     <TableCell>
