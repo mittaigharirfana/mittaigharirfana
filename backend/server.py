@@ -1366,32 +1366,6 @@ async def record_payment(
     
     raise HTTPException(status_code=400, detail="Invalid payment type or missing month for monthly payment")
 
-@api_router.get("/regular-customers/summary")
-async def get_customers_summary(
-    current_user: dict = Depends(get_current_user)
-):
-    customers = await db.regular_customers.find({}, {"_id": 0}).to_list(1000)
-    active = len([c for c in customers if c.get("status") == "active"])
-    paused = len([c for c in customers if c.get("status") == "paused"])
-    
-    # Get current month bills
-    current_month = datetime.now().strftime("%Y-%m")
-    bills = await db.monthly_bills.find({"month": current_month}, {"_id": 0}).to_list(1000)
-    pending_amount = sum(b["final_amount"] - b.get("amount_paid", 0) for b in bills if b["payment_status"] != "paid")
-    
-    # Today's deliveries
-    today = datetime.now().strftime("%Y-%m-%d")
-    today_deliveries = await db.daily_deliveries.count_documents({"date": today, "status": "delivered"})
-    
-    return {
-        "total_customers": len(customers),
-        "active_customers": active,
-        "paused_customers": paused,
-        "pending_amount": pending_amount,
-        "today_deliveries": today_deliveries,
-        "current_month": current_month
-    }
-
 # ============== CUSTOMER ORDERS (Admin View) ==============
 
 @api_router.get("/customer-orders")
