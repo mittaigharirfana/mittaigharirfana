@@ -2017,6 +2017,12 @@ const SubscriptionManagePage = () => {
   const [selectedDate, setSelectedDate] = useState(new Date().toISOString().split('T')[0]);
   const [selectedMonth, setSelectedMonth] = useState(new Date().toISOString().slice(0, 7));
   const [paymentDialog, setPaymentDialog] = useState({ open: false, customer: null });
+  const [invoiceDialog, setInvoiceDialog] = useState({ open: false, bill: null });
+  const [searchTerm, setSearchTerm] = useState('');
+  const [filterStatus, setFilterStatus] = useState('all');
+  const [filterArea, setFilterArea] = useState('all');
+  const [filterTime, setFilterTime] = useState('all');
+  const [sortBy, setSortBy] = useState('name');
   const [formData, setFormData] = useState({
     name: '', phone: '', address: '', area: '', milk_type: 'buffalo',
     daily_quantity: '1', delivery_time: 'morning', price_per_liter: '100',
