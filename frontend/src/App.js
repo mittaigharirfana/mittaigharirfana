@@ -2003,6 +2003,357 @@ const CustomerOrdersPage = () => {
 };
 
 // ==========================================
+// SUBSCRIPTION MANAGEMENT PAGE (Admin)
+// ==========================================
+const SubscriptionManagePage = () => {
+  const [activeTab, setActiveTab] = useState('customers');
+  const [customers, setCustomers] = useState([]);
+  const [deliveries, setDeliveries] = useState([]);
+  const [bills, setBills] = useState([]);
+  const [summary, setSummary] = useState({});
+  const [loading, setLoading] = useState(true);
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [editingCustomer, setEditingCustomer] = useState(null);
+  const [selectedDate, setSelectedDate] = useState(new Date().toISOString().split('T')[0]);
+  const [selectedMonth, setSelectedMonth] = useState(new Date().toISOString().slice(0, 7));
+  const [paymentDialog, setPaymentDialog] = useState({ open: false, customer: null });
+  const [formData, setFormData] = useState({
+    name: '', phone: '', address: '', area: '', milk_type: 'buffalo',
+    daily_quantity: '1', delivery_time: 'morning', price_per_liter: '100',
+    start_date: new Date().toISOString().split('T')[0], notes: ''
+  });
+
+  useEffect(() => { fetchData(); }, [activeTab, selectedDate, selectedMonth]);
+
+  const fetchData = async () => {
+    setLoading(true);
+    try {
+      const [custRes, summaryRes] = await Promise.all([
+        axios.get(`${API}/regular-customers`),
+        axios.get(`${API}/regular-customers/summary`)
+      ]);
+      setCustomers(custRes.data);
+      setSummary(summaryRes.data);
+      
+      if (activeTab === 'deliveries') {
+        const delRes = await axios.get(`${API}/daily-deliveries?date=${selectedDate}`);
+        setDeliveries(delRes.data);
+      }
+      if (activeTab === 'bills') {
+        const billRes = await axios.get(`${API}/monthly-bills?month=${selectedMonth}`);
+        setBills(billRes.data);
+      }
+    } catch (error) { toast.error('Failed to load data'); }
+    finally { setLoading(false); }
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    try {
+      const data = { ...formData, daily_quantity: parseFloat(formData.daily_quantity), price_per_liter: parseFloat(formData.price_per_liter) };
+      if (editingCustomer) {
+        await axios.put(`${API}/regular-customers/${editingCustomer.id}`, data);
+        toast.success('Customer updated!');
+      } else {
+        await axios.post(`${API}/regular-customers`, data);
+        toast.success('Customer added!');
+      }
+      setDialogOpen(false);
+      resetForm();
+      fetchData();
+    } catch (error) { toast.error(error.response?.data?.detail || 'Failed to save'); }
+  };
+
+  const resetForm = () => {
+    setFormData({ name: '', phone: '', address: '', area: '', milk_type: 'buffalo', daily_quantity: '1', delivery_time: 'morning', price_per_liter: '100', start_date: new Date().toISOString().split('T')[0], notes: '' });
+    setEditingCustomer(null);
+  };
+
+  const editCustomer = (customer) => {
+    setEditingCustomer(customer);
+    setFormData({ name: customer.name, phone: customer.phone, address: customer.address, area: customer.area || '', milk_type: customer.milk_type, daily_quantity: customer.daily_quantity.toString(), delivery_time: customer.delivery_time, price_per_liter: customer.price_per_liter.toString(), start_date: customer.start_date, notes: customer.notes || '' });
+    setDialogOpen(true);
+  };
+
+  const deleteCustomer = async (id) => {
+    if (!window.confirm('Are you sure you want to delete this customer?')) return;
+    try { await axios.delete(`${API}/regular-customers/${id}`); toast.success('Deleted!'); fetchData(); }
+    catch (error) { toast.error('Failed to delete'); }
+  };
+
+  const toggleStatus = async (customer) => {
+    const newStatus = customer.status === 'active' ? 'paused' : 'active';
+    try { await axios.put(`${API}/regular-customers/${customer.id}`, { status: newStatus }); toast.success(`Customer ${newStatus}`); fetchData(); }
+    catch (error) { toast.error('Failed to update status'); }
+  };
+
+  const markAllDeliveries = async () => {
+    try {
+      const res = await axios.post(`${API}/daily-deliveries/mark-all?date=${selectedDate}`);
+      toast.success(res.data.message);
+      fetchData();
+    } catch (error) { toast.error('Failed to mark deliveries'); }
+  };
+
+  const generateBills = async () => {
+    try {
+      const res = await axios.post(`${API}/monthly-bills/generate?month=${selectedMonth}`);
+      toast.success(res.data.message);
+      fetchData();
+    } catch (error) { toast.error('Failed to generate bills'); }
+  };
+
+  const recordPayment = async (customerId, amount, type, month) => {
+    try {
+      await axios.post(`${API}/payments`, { customer_id: customerId, amount: parseFloat(amount), payment_type: type, month: month });
+      toast.success('Payment recorded!');
+      setPaymentDialog({ open: false, customer: null });
+      fetchData();
+    } catch (error) { toast.error('Failed to record payment'); }
+  };
+
+  const exportToCSV = () => {
+    const headers = ['Name', 'Phone', 'Address', 'Area', 'Milk Type', 'Qty (L)', 'Time', 'Price/L', 'Status', 'Advance'];
+    const rows = customers.map(c => [c.name, c.phone, c.address, c.area || '', c.milk_type, c.daily_quantity, c.delivery_time, c.price_per_liter, c.status, c.advance_balance || 0]);
+    const csv = [headers.join(','), ...rows.map(r => r.map(v => `"${v}"`).join(','))].join('\n');
+    const blob = new Blob([csv], { type: 'text/csv' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a'); a.href = url; a.download = `subscription_customers_${new Date().toISOString().split('T')[0]}.csv`; a.click();
+    toast.success('Exported to CSV!');
+  };
+
+  if (loading) return <div className="flex items-center justify-center h-64"><div className="animate-spin rounded-full h-12 w-12 border-b-2 border-emerald-600"></div></div>;
+
+  return (
+    <div className="space-y-6" data-testid="subscription-manage-page">
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-bold text-gray-800">Subscription Customers</h1>
+          <p className="text-gray-500">Manage your {summary.total_customers || 0} regular milk subscription customers</p>
+        </div>
+        <div className="flex gap-2">
+          <Button variant="outline" onClick={exportToCSV}><FileText className="w-4 h-4 mr-2" />Export CSV</Button>
+          <Dialog open={dialogOpen} onOpenChange={(open) => { setDialogOpen(open); if (!open) resetForm(); }}>
+            <DialogTrigger asChild><Button className="bg-emerald-600 hover:bg-emerald-700"><Plus className="w-4 h-4 mr-2" />Add Customer</Button></DialogTrigger>
+            <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
+              <DialogHeader><DialogTitle>{editingCustomer ? 'Edit Customer' : 'Add New Customer'}</DialogTitle></DialogHeader>
+              <form onSubmit={handleSubmit} className="space-y-4">
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="col-span-2"><Label>Full Name *</Label><Input value={formData.name} onChange={e => setFormData({...formData, name: e.target.value})} required /></div>
+                  <div><Label>Phone *</Label><Input value={formData.phone} onChange={e => setFormData({...formData, phone: e.target.value})} required /></div>
+                  <div><Label>Area</Label><Input value={formData.area} onChange={e => setFormData({...formData, area: e.target.value})} placeholder="e.g., Madhapur" /></div>
+                  <div className="col-span-2"><Label>Address *</Label><Textarea value={formData.address} onChange={e => setFormData({...formData, address: e.target.value})} required /></div>
+                  <div><Label>Milk Type</Label>
+                    <Select value={formData.milk_type} onValueChange={v => setFormData({...formData, milk_type: v})}>
+                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectContent><SelectItem value="buffalo">Buffalo</SelectItem><SelectItem value="cow">Cow</SelectItem></SelectContent>
+                    </Select>
+                  </div>
+                  <div><Label>Daily Quantity (L)</Label><Input type="number" step="0.5" value={formData.daily_quantity} onChange={e => setFormData({...formData, daily_quantity: e.target.value})} required /></div>
+                  <div><Label>Delivery Time</Label>
+                    <Select value={formData.delivery_time} onValueChange={v => setFormData({...formData, delivery_time: v})}>
+                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectContent><SelectItem value="morning">🌅 Morning (7-9 AM)</SelectItem><SelectItem value="evening">🌆 Evening (7-8 PM)</SelectItem></SelectContent>
+                    </Select>
+                  </div>
+                  <div><Label>Price per Liter (₹)</Label><Input type="number" value={formData.price_per_liter} onChange={e => setFormData({...formData, price_per_liter: e.target.value})} required /></div>
+                  <div><Label>Start Date</Label><Input type="date" value={formData.start_date} onChange={e => setFormData({...formData, start_date: e.target.value})} required /></div>
+                  <div className="col-span-2"><Label>Notes</Label><Textarea value={formData.notes} onChange={e => setFormData({...formData, notes: e.target.value})} placeholder="Any special instructions..." /></div>
+                </div>
+                <Button type="submit" className="w-full bg-emerald-600 hover:bg-emerald-700">{editingCustomer ? 'Update Customer' : 'Add Customer'}</Button>
+              </form>
+            </DialogContent>
+          </Dialog>
+        </div>
+      </div>
+
+      {/* Summary Cards */}
+      <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
+        <Card><CardContent className="p-4"><p className="text-sm text-gray-500">Total Customers</p><p className="text-2xl font-bold">{summary.total_customers || 0}</p></CardContent></Card>
+        <Card className="border-emerald-300"><CardContent className="p-4"><p className="text-sm text-gray-500">Active</p><p className="text-2xl font-bold text-emerald-600">{summary.active_customers || 0}</p></CardContent></Card>
+        <Card className="border-yellow-300"><CardContent className="p-4"><p className="text-sm text-gray-500">Paused</p><p className="text-2xl font-bold text-yellow-600">{summary.paused_customers || 0}</p></CardContent></Card>
+        <Card><CardContent className="p-4"><p className="text-sm text-gray-500">Today's Deliveries</p><p className="text-2xl font-bold text-blue-600">{summary.today_deliveries || 0}</p></CardContent></Card>
+        <Card className="border-red-300"><CardContent className="p-4"><p className="text-sm text-gray-500">Pending Amount</p><p className="text-2xl font-bold text-red-600">₹{summary.pending_amount?.toLocaleString() || 0}</p></CardContent></Card>
+      </div>
+
+      {/* Tabs */}
+      <div className="flex gap-2 border-b">
+        {[{ id: 'customers', label: 'Customers', icon: Users }, { id: 'deliveries', label: 'Daily Deliveries', icon: Truck }, { id: 'bills', label: 'Monthly Bills', icon: FileText }].map(tab => (
+          <button key={tab.id} onClick={() => setActiveTab(tab.id)} className={`flex items-center gap-2 px-4 py-2 border-b-2 transition-colors ${activeTab === tab.id ? 'border-emerald-600 text-emerald-600' : 'border-transparent text-gray-500 hover:text-gray-700'}`}>
+            <tab.icon className="w-4 h-4" />{tab.label}
+          </button>
+        ))}
+      </div>
+
+      {/* Customers Tab */}
+      {activeTab === 'customers' && (
+        <Card>
+          <CardContent className="p-0">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Customer</TableHead><TableHead>Contact</TableHead><TableHead>Subscription</TableHead>
+                  <TableHead className="text-right">Daily Rate</TableHead><TableHead className="text-right">Advance</TableHead>
+                  <TableHead>Status</TableHead><TableHead>Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {customers.length === 0 ? <TableRow><TableCell colSpan={7} className="text-center py-8 text-gray-500">No customers yet. Add your first customer!</TableCell></TableRow> : 
+                customers.map(customer => (
+                  <TableRow key={customer.id} className={customer.status === 'paused' ? 'bg-yellow-50' : ''}>
+                    <TableCell>
+                      <div className="font-medium">{customer.name}</div>
+                      <div className="text-xs text-gray-500">{customer.area || customer.address.slice(0, 30)}...</div>
+                    </TableCell>
+                    <TableCell>
+                      <div className="text-sm">{customer.phone}</div>
+                      <a href={`https://wa.me/91${customer.phone}`} target="_blank" rel="noreferrer" className="text-xs text-green-600 hover:underline">WhatsApp</a>
+                    </TableCell>
+                    <TableCell>
+                      <div className="text-sm capitalize">{customer.milk_type} - {customer.daily_quantity}L</div>
+                      <div className="text-xs text-gray-500">{customer.delivery_time === 'morning' ? '🌅 7-9 AM' : '🌆 7-8 PM'}</div>
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <div className="font-medium">₹{customer.daily_quantity * customer.price_per_liter}</div>
+                      <div className="text-xs text-gray-500">@₹{customer.price_per_liter}/L</div>
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <span className={customer.advance_balance > 0 ? 'text-emerald-600 font-medium' : 'text-gray-400'}>
+                        ₹{customer.advance_balance || 0}
+                      </span>
+                    </TableCell>
+                    <TableCell>
+                      <Badge variant={customer.status === 'active' ? 'default' : 'secondary'} className={customer.status === 'active' ? 'bg-emerald-600' : ''}>
+                        {customer.status}
+                      </Badge>
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex gap-1">
+                        <Button variant="ghost" size="sm" onClick={() => editCustomer(customer)}><Edit className="w-4 h-4" /></Button>
+                        <Button variant="ghost" size="sm" onClick={() => toggleStatus(customer)} title={customer.status === 'active' ? 'Pause' : 'Activate'}>
+                          {customer.status === 'active' ? '⏸️' : '▶️'}
+                        </Button>
+                        <Button variant="ghost" size="sm" onClick={() => setPaymentDialog({ open: true, customer })}><DollarSign className="w-4 h-4 text-emerald-600" /></Button>
+                        <Button variant="ghost" size="sm" onClick={() => deleteCustomer(customer.id)}><Trash2 className="w-4 h-4 text-red-500" /></Button>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Daily Deliveries Tab */}
+      {activeTab === 'deliveries' && (
+        <div className="space-y-4">
+          <div className="flex items-center gap-4">
+            <Input type="date" value={selectedDate} onChange={e => setSelectedDate(e.target.value)} className="w-48" />
+            <Button onClick={markAllDeliveries} className="bg-emerald-600 hover:bg-emerald-700">
+              <CheckCircle className="w-4 h-4 mr-2" />Mark All Deliveries for {selectedDate}
+            </Button>
+            <span className="text-gray-500">{deliveries.length} deliveries marked</span>
+          </div>
+          <Card>
+            <CardContent className="p-0">
+              <Table>
+                <TableHeader><TableRow><TableHead>Customer</TableHead><TableHead>Quantity</TableHead><TableHead>Amount</TableHead><TableHead>Time</TableHead><TableHead>Status</TableHead></TableRow></TableHeader>
+                <TableBody>
+                  {deliveries.length === 0 ? <TableRow><TableCell colSpan={5} className="text-center py-8 text-gray-500">No deliveries for this date. Click "Mark All Deliveries" to record.</TableCell></TableRow> :
+                  deliveries.map(d => (
+                    <TableRow key={d.id}>
+                      <TableCell className="font-medium">{d.customer_name}</TableCell>
+                      <TableCell>{d.quantity}L</TableCell>
+                      <TableCell>₹{d.amount}</TableCell>
+                      <TableCell>{d.delivery_time === 'morning' ? '🌅 Morning' : '🌆 Evening'}</TableCell>
+                      <TableCell><Badge variant={d.status === 'delivered' ? 'default' : 'secondary'} className={d.status === 'delivered' ? 'bg-emerald-600' : ''}>{d.status}</Badge></TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </CardContent>
+          </Card>
+        </div>
+      )}
+
+      {/* Monthly Bills Tab */}
+      {activeTab === 'bills' && (
+        <div className="space-y-4">
+          <div className="flex items-center gap-4">
+            <Input type="month" value={selectedMonth} onChange={e => setSelectedMonth(e.target.value)} className="w-48" />
+            <Button onClick={generateBills} className="bg-emerald-600 hover:bg-emerald-700">
+              <FileText className="w-4 h-4 mr-2" />Generate Bills for {selectedMonth}
+            </Button>
+          </div>
+          <Card>
+            <CardContent className="p-0">
+              <Table>
+                <TableHeader><TableRow><TableHead>Customer</TableHead><TableHead className="text-center">Deliveries</TableHead><TableHead className="text-right">Quantity</TableHead><TableHead className="text-right">Amount</TableHead><TableHead className="text-right">Advance Used</TableHead><TableHead className="text-right">Final</TableHead><TableHead>Status</TableHead><TableHead>Actions</TableHead></TableRow></TableHeader>
+                <TableBody>
+                  {bills.length === 0 ? <TableRow><TableCell colSpan={8} className="text-center py-8 text-gray-500">No bills for this month. Click "Generate Bills" to create.</TableCell></TableRow> :
+                  bills.map(bill => (
+                    <TableRow key={bill.id} className={bill.payment_status === 'pending' ? 'bg-red-50' : bill.payment_status === 'partial' ? 'bg-yellow-50' : ''}>
+                      <TableCell className="font-medium">{bill.customer_name}</TableCell>
+                      <TableCell className="text-center">{bill.total_deliveries}</TableCell>
+                      <TableCell className="text-right">{bill.total_quantity}L</TableCell>
+                      <TableCell className="text-right">₹{bill.total_amount}</TableCell>
+                      <TableCell className="text-right text-emerald-600">{bill.advance_used > 0 ? `-₹${bill.advance_used}` : '-'}</TableCell>
+                      <TableCell className="text-right font-bold">₹{bill.final_amount}</TableCell>
+                      <TableCell>
+                        <Badge variant={bill.payment_status === 'paid' ? 'default' : bill.payment_status === 'partial' ? 'secondary' : 'destructive'} 
+                               className={bill.payment_status === 'paid' ? 'bg-emerald-600' : ''}>
+                          {bill.payment_status} {bill.amount_paid > 0 && bill.payment_status !== 'paid' && `(₹${bill.amount_paid})`}
+                        </Badge>
+                      </TableCell>
+                      <TableCell>
+                        {bill.payment_status !== 'paid' && (
+                          <Button size="sm" variant="outline" onClick={() => {
+                            const amt = prompt(`Enter payment amount for ${bill.customer_name} (Due: ₹${bill.final_amount - (bill.amount_paid || 0)})`);
+                            if (amt) recordPayment(bill.customer_id, amt, 'monthly', bill.month);
+                          }}>
+                            <DollarSign className="w-4 h-4 mr-1" />Pay
+                          </Button>
+                        )}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </CardContent>
+          </Card>
+        </div>
+      )}
+
+      {/* Payment Dialog */}
+      <Dialog open={paymentDialog.open} onOpenChange={(open) => setPaymentDialog({ open, customer: paymentDialog.customer })}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>Record Payment - {paymentDialog.customer?.name}</DialogTitle></DialogHeader>
+          {paymentDialog.customer && (
+            <div className="space-y-4">
+              <div className="p-4 bg-gray-50 rounded-lg">
+                <p className="text-sm text-gray-500">Current Advance Balance</p>
+                <p className="text-xl font-bold text-emerald-600">₹{paymentDialog.customer.advance_balance || 0}</p>
+              </div>
+              <div className="space-y-2">
+                <Label>Add Advance Payment</Label>
+                <div className="flex gap-2">
+                  <Input id="advanceAmount" type="number" placeholder="Enter amount" />
+                  <Button onClick={() => {
+                    const amt = document.getElementById('advanceAmount').value;
+                    if (amt) recordPayment(paymentDialog.customer.id, amt, 'advance');
+                  }} className="bg-emerald-600 hover:bg-emerald-700">Add Advance</Button>
+                </div>
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+};
+
+// ==========================================
 // CUSTOMER SHOP COMPONENTS
 // ==========================================
 
