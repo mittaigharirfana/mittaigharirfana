@@ -325,7 +325,7 @@ const Sidebar = ({ isOpen, setIsOpen }) => {
     { icon: BarChart3, label: 'Reports', path: '/reports' },
     { icon: Bell, label: 'Alerts', path: '/alerts' },
     { icon: FileText, label: 'Customer Orders', path: '/customer-orders' },
-    { icon: Calendar, label: 'Subscriptions', path: '/subscriptions-manage' },
+    { icon: CalendarIcon, label: 'Subscriptions', path: '/subscriptions-manage' },
   ];
 
   const handleLogout = () => { logout(); navigate('/login'); toast.success('Logged out successfully'); };
