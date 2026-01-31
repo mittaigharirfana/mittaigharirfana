@@ -3540,6 +3540,7 @@ function App() {
             <Route path="/reports" element={<ProtectedRoute><Layout><ReportsPage /></Layout></ProtectedRoute>} />
             <Route path="/alerts" element={<ProtectedRoute><Layout><AlertsPage /></Layout></ProtectedRoute>} />
             <Route path="/customer-orders" element={<ProtectedRoute><Layout><CustomerOrdersPage /></Layout></ProtectedRoute>} />
+            <Route path="/subscriptions-manage" element={<ProtectedRoute><Layout><SubscriptionManagePage /></Layout></ProtectedRoute>} />
             
             {/* Customer Shop Routes */}
             <Route path="/shop" element={<ShopHomePage />} />
