@@ -2315,7 +2315,7 @@ const SubscriptionManagePage = () => {
                   <div className="col-span-2"><Label>Full Name *</Label><Input value={formData.name} onChange={e => setFormData({...formData, name: e.target.value})} required /></div>
                   <div><Label>Phone *</Label><Input value={formData.phone} onChange={e => setFormData({...formData, phone: e.target.value})} required /></div>
                   <div><Label>Area</Label><Input value={formData.area} onChange={e => setFormData({...formData, area: e.target.value})} placeholder="e.g., Madhapur" /></div>
-                  <div className="col-span-2"><Label>Address *</Label><Textarea value={formData.address} onChange={e => setFormData({...formData, address: e.target.value})} required /></div>
+                  <div className="col-span-2"><Label>Address (Optional)</Label><Textarea value={formData.address} onChange={e => setFormData({...formData, address: e.target.value})} placeholder="Full address (optional)" /></div>
                   <div><Label>Milk Type</Label>
                     <Select value={formData.milk_type} onValueChange={v => setFormData({...formData, milk_type: v})}>
                       <SelectTrigger><SelectValue /></SelectTrigger>
