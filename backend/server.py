@@ -204,6 +204,7 @@ class RegularCustomerCreate(BaseModel):
     vijaya_standard_price: float = 64.0
     vijaya_gold_price: float = 78.0
     delivery_time: str = "morning"  # morning (7-9am), evening (7-8pm)
+    delivery_frequency: str = "daily"  # daily, alternate, weekly
     start_date: str
     notes: Optional[str] = None
 
@@ -225,6 +226,7 @@ class RegularCustomerUpdate(BaseModel):
     vijaya_standard_price: Optional[float] = None
     vijaya_gold_price: Optional[float] = None
     delivery_time: Optional[str] = None
+    delivery_frequency: Optional[str] = None
     status: Optional[str] = None
     notes: Optional[str] = None
 
@@ -248,6 +250,7 @@ class RegularCustomer(BaseModel):
     vijaya_standard_price: float = 64.0
     vijaya_gold_price: float = 78.0
     delivery_time: str = "morning"
+    delivery_frequency: str = "daily"  # daily, alternate, weekly
     start_date: str
     status: str = "active"  # active, paused, cancelled
     notes: Optional[str] = None
