@@ -238,7 +238,9 @@ class RegularCustomer(BaseModel):
 
 class DailyDeliveryCreate(BaseModel):
     customer_id: str
-    quantity: float
+    buffalo_qty: float = 0
+    cow_qty: float = 0
+    curd_qty: float = 0
     date: str  # YYYY-MM-DD
     notes: Optional[str] = None
 
@@ -247,9 +249,13 @@ class DailyDelivery(BaseModel):
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
     customer_id: str
     customer_name: str
-    quantity: float
-    price_per_liter: float
-    amount: float
+    buffalo_qty: float = 0
+    cow_qty: float = 0
+    curd_qty: float = 0
+    buffalo_amount: float = 0
+    cow_amount: float = 0
+    curd_amount: float = 0
+    total_amount: float = 0
     date: str
     delivery_time: str
     status: str = "delivered"  # delivered, missed, paused
@@ -263,7 +269,9 @@ class MonthlyBill(BaseModel):
     customer_name: str
     month: str  # YYYY-MM
     total_deliveries: int
-    total_quantity: float
+    buffalo_total: float = 0
+    cow_total: float = 0
+    curd_total: float = 0
     total_amount: float
     advance_used: float = 0.0
     final_amount: float
