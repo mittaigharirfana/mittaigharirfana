@@ -2551,15 +2551,17 @@ const SubscriptionManagePage = () => {
           <Card>
             <CardContent className="p-0">
               <Table>
-                <TableHeader><TableRow><TableHead>Customer</TableHead><TableHead>Quantity</TableHead><TableHead>Amount</TableHead><TableHead>Time</TableHead><TableHead>Status</TableHead></TableRow></TableHeader>
+                <TableHeader><TableRow><TableHead>Customer</TableHead><TableHead>🐃 Buffalo</TableHead><TableHead>🐄 Cow</TableHead><TableHead>🥣 Curd</TableHead><TableHead className="text-right">Total</TableHead><TableHead>Time</TableHead><TableHead>Status</TableHead></TableRow></TableHeader>
                 <TableBody>
-                  {deliveries.length === 0 ? <TableRow><TableCell colSpan={5} className="text-center py-8 text-gray-500">No deliveries for this date. Click "Mark All Deliveries" to record.</TableCell></TableRow> :
+                  {deliveries.length === 0 ? <TableRow><TableCell colSpan={7} className="text-center py-8 text-gray-500">No deliveries for this date. Click "Mark All Deliveries" to record.</TableCell></TableRow> :
                   deliveries.map(d => (
                     <TableRow key={d.id}>
                       <TableCell className="font-medium">{d.customer_name}</TableCell>
-                      <TableCell>{d.quantity}L</TableCell>
-                      <TableCell>₹{d.amount}</TableCell>
-                      <TableCell>{d.delivery_time === 'morning' ? '🌅 Morning' : '🌆 Evening'}</TableCell>
+                      <TableCell>{d.buffalo_qty || 0}L</TableCell>
+                      <TableCell>{d.cow_qty || 0}L</TableCell>
+                      <TableCell>{d.curd_qty || 0}L</TableCell>
+                      <TableCell className="text-right font-medium">₹{d.total_amount || 0}</TableCell>
+                      <TableCell>{d.delivery_time === 'morning' ? '🌅' : '🌆'}</TableCell>
                       <TableCell><Badge variant={d.status === 'delivered' ? 'default' : 'secondary'} className={d.status === 'delivered' ? 'bg-emerald-600' : ''}>{d.status}</Badge></TableCell>
                     </TableRow>
                   ))}
