@@ -2058,7 +2058,15 @@ const SubscriptionManagePage = () => {
   const handleSubmit = async (e) => {
     e.preventDefault();
     try {
-      const data = { ...formData, daily_quantity: parseFloat(formData.daily_quantity), price_per_liter: parseFloat(formData.price_per_liter) };
+      const data = { 
+        ...formData, 
+        buffalo_qty: parseFloat(formData.buffalo_qty) || 0, 
+        cow_qty: parseFloat(formData.cow_qty) || 0, 
+        curd_qty: parseFloat(formData.curd_qty) || 0,
+        buffalo_price: parseFloat(formData.buffalo_price) || 100,
+        cow_price: parseFloat(formData.cow_price) || 80,
+        curd_price: parseFloat(formData.curd_price) || 80
+      };
       if (editingCustomer) {
         await axios.put(`${API}/regular-customers/${editingCustomer.id}`, data);
         toast.success('Customer updated!');
