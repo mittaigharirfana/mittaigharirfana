@@ -2367,43 +2367,56 @@ const SubscriptionManagePage = () => {
                   
                   {/* Product Quantities */}
                   <div className="col-span-2 p-3 bg-blue-50 rounded-lg">
-                    <Label className="text-blue-800 font-semibold mb-2 block">🥛 Daily Products</Label>
+                    <Label className="text-blue-800 font-semibold mb-2 block">🥛 Daily Products (Liters)</Label>
                     <div className="grid grid-cols-3 gap-3">
                       <div>
-                        <Label className="text-xs">🐃 Buffalo Milk (L)</Label>
+                        <Label className="text-xs">🐃 Buffalo @₹{formData.buffalo_price}</Label>
                         <Input type="number" step="0.5" min="0" value={formData.buffalo_qty} onChange={e => setFormData({...formData, buffalo_qty: e.target.value})} />
                       </div>
                       <div>
-                        <Label className="text-xs">🐄 Cow Milk (L)</Label>
+                        <Label className="text-xs">🐄 Cow @₹{formData.cow_price}</Label>
                         <Input type="number" step="0.5" min="0" value={formData.cow_qty} onChange={e => setFormData({...formData, cow_qty: e.target.value})} />
                       </div>
                       <div>
-                        <Label className="text-xs">🥣 Curd (L)</Label>
+                        <Label className="text-xs">🥣 Curd @₹{formData.curd_price}</Label>
                         <Input type="number" step="0.5" min="0" value={formData.curd_qty} onChange={e => setFormData({...formData, curd_qty: e.target.value})} />
                       </div>
-                    </div>
-                  </div>
-                  
-                  {/* Prices */}
-                  <div className="col-span-2 p-3 bg-emerald-50 rounded-lg">
-                    <Label className="text-emerald-800 font-semibold mb-2 block">💰 Prices per Liter</Label>
-                    <div className="grid grid-cols-3 gap-3">
                       <div>
-                        <Label className="text-xs">Buffalo ₹/L</Label>
-                        <Input type="number" value={formData.buffalo_price} onChange={e => setFormData({...formData, buffalo_price: e.target.value})} />
+                        <Label className="text-xs">📦 Vijaya Toned @₹{formData.vijaya_toned_price}</Label>
+                        <Input type="number" step="0.5" min="0" value={formData.vijaya_toned_qty} onChange={e => setFormData({...formData, vijaya_toned_qty: e.target.value})} />
                       </div>
                       <div>
-                        <Label className="text-xs">Cow ₹/L</Label>
-                        <Input type="number" value={formData.cow_price} onChange={e => setFormData({...formData, cow_price: e.target.value})} />
+                        <Label className="text-xs">📦 Vijaya Std @₹{formData.vijaya_standard_price}</Label>
+                        <Input type="number" step="0.5" min="0" value={formData.vijaya_standard_qty} onChange={e => setFormData({...formData, vijaya_standard_qty: e.target.value})} />
                       </div>
                       <div>
-                        <Label className="text-xs">Curd ₹/L</Label>
-                        <Input type="number" value={formData.curd_price} onChange={e => setFormData({...formData, curd_price: e.target.value})} />
+                        <Label className="text-xs">📦 Vijaya Gold @₹{formData.vijaya_gold_price}</Label>
+                        <Input type="number" step="0.5" min="0" value={formData.vijaya_gold_qty} onChange={e => setFormData({...formData, vijaya_gold_qty: e.target.value})} />
                       </div>
                     </div>
                   </div>
                   
                   <div><Label>Delivery Time</Label>
+                    <Select value={formData.delivery_time} onValueChange={v => setFormData({...formData, delivery_time: v})}>
+                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectContent><SelectItem value="morning">🌅 Morning (7-9 AM)</SelectItem><SelectItem value="evening">🌆 Evening (7-8 PM)</SelectItem></SelectContent>
+                    </Select>
+                  </div>
+                  <div><Label>Delivery Frequency</Label>
+                    <Select value={formData.delivery_frequency} onValueChange={v => setFormData({...formData, delivery_frequency: v})}>
+                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="daily">📅 Daily</SelectItem>
+                        <SelectItem value="alternate">🔄 Alternate Days</SelectItem>
+                        <SelectItem value="weekly">📆 Weekly (Sunday)</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div><Label>Start Date</Label><Input type="date" value={formData.start_date} onChange={e => setFormData({...formData, start_date: e.target.value})} required /></div>
+                  <div className="col-span-2"><Label>Notes</Label><Textarea value={formData.notes} onChange={e => setFormData({...formData, notes: e.target.value})} placeholder="Any special instructions..." /></div>
+                </div>
+                <Button type="submit" className="w-full bg-emerald-600 hover:bg-emerald-700">{editingCustomer ? 'Update Customer' : 'Add Customer'}</Button>
+              </form>
                     <Select value={formData.delivery_time} onValueChange={v => setFormData({...formData, delivery_time: v})}>
                       <SelectTrigger><SelectValue /></SelectTrigger>
                       <SelectContent><SelectItem value="morning">🌅 Morning (7-9 AM)</SelectItem><SelectItem value="evening">🌆 Evening (7-8 PM)</SelectItem></SelectContent>
