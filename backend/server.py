@@ -259,6 +259,9 @@ class DailyDeliveryCreate(BaseModel):
     buffalo_qty: float = 0
     cow_qty: float = 0
     curd_qty: float = 0
+    vijaya_toned_qty: float = 0
+    vijaya_standard_qty: float = 0
+    vijaya_gold_qty: float = 0
     date: str  # YYYY-MM-DD
     notes: Optional[str] = None
 
@@ -270,9 +273,9 @@ class DailyDelivery(BaseModel):
     buffalo_qty: float = 0
     cow_qty: float = 0
     curd_qty: float = 0
-    buffalo_amount: float = 0
-    cow_amount: float = 0
-    curd_amount: float = 0
+    vijaya_toned_qty: float = 0
+    vijaya_standard_qty: float = 0
+    vijaya_gold_qty: float = 0
     total_amount: float = 0
     date: str
     delivery_time: str
@@ -290,6 +293,9 @@ class MonthlyBill(BaseModel):
     buffalo_total: float = 0
     cow_total: float = 0
     curd_total: float = 0
+    vijaya_toned_total: float = 0
+    vijaya_standard_total: float = 0
+    vijaya_gold_total: float = 0
     total_amount: float
     advance_used: float = 0.0
     final_amount: float
