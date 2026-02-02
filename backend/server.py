@@ -1164,14 +1164,28 @@ async def mark_all_deliveries(
         if existing:
             continue
         
+        # Calculate amounts for each product
+        buffalo_amt = customer.get("buffalo_qty", 0) * customer.get("buffalo_price", 100)
+        cow_amt = customer.get("cow_qty", 0) * customer.get("cow_price", 80)
+        curd_amt = customer.get("curd_qty", 0) * customer.get("curd_price", 80)
+        total_amt = buffalo_amt + cow_amt + curd_amt
+        
+        # Skip if no products ordered
+        if total_amt == 0:
+            continue
+        
         delivery = DailyDelivery(
             customer_id=customer["id"],
             customer_name=customer["name"],
-            quantity=customer["daily_quantity"],
-            price_per_liter=customer["price_per_liter"],
-            amount=customer["daily_quantity"] * customer["price_per_liter"],
+            buffalo_qty=customer.get("buffalo_qty", 0),
+            cow_qty=customer.get("cow_qty", 0),
+            curd_qty=customer.get("curd_qty", 0),
+            buffalo_amount=buffalo_amt,
+            cow_amount=cow_amt,
+            curd_amount=curd_amt,
+            total_amount=total_amt,
             date=date,
-            delivery_time=customer["delivery_time"],
+            delivery_time=customer.get("delivery_time", "morning"),
             status="delivered"
         )
         await db.daily_deliveries.insert_one(delivery.model_dump())
