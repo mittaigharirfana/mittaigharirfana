@@ -2026,7 +2026,9 @@ const SubscriptionManagePage = () => {
   const [formData, setFormData] = useState({
     name: '', phone: '', address: '', area: '',
     buffalo_qty: '0', cow_qty: '0', curd_qty: '0',
-    buffalo_price: '100', cow_price: '80', curd_price: '80',
+    vijaya_toned_qty: '0', vijaya_standard_qty: '0', vijaya_gold_qty: '0',
+    buffalo_price: '100', cow_price: '100', curd_price: '120',
+    vijaya_toned_price: '60', vijaya_standard_price: '64', vijaya_gold_price: '78',
     delivery_time: 'morning',
     start_date: new Date().toISOString().split('T')[0], notes: ''
   });
