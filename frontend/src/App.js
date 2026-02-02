@@ -2173,19 +2173,28 @@ const SubscriptionManagePage = () => {
   const uniqueAreas = [...new Set(customers.map(c => c.area).filter(Boolean))];
 
   // Calculate analytics
+  const getDailyAmount = (c) => {
+    return (c.buffalo_qty || 0) * (c.buffalo_price || 100) + 
+           (c.cow_qty || 0) * (c.cow_price || 80) + 
+           (c.curd_qty || 0) * (c.curd_price || 80);
+  };
+  const getTotalQty = (c) => (c.buffalo_qty || 0) + (c.cow_qty || 0) + (c.curd_qty || 0);
+  
   const analytics = {
-    totalDailyQuantity: customers.filter(c => c.status === 'active').reduce((sum, c) => sum + c.daily_quantity, 0),
-    totalDailyRevenue: customers.filter(c => c.status === 'active').reduce((sum, c) => sum + (c.daily_quantity * c.price_per_liter), 0),
-    avgQuantityPerCustomer: customers.length > 0 ? (customers.reduce((sum, c) => sum + c.daily_quantity, 0) / customers.length).toFixed(1) : 0,
-    buffaloCustomers: customers.filter(c => c.milk_type === 'buffalo').length,
-    cowCustomers: customers.filter(c => c.milk_type === 'cow').length,
+    totalBuffaloQty: customers.filter(c => c.status === 'active').reduce((sum, c) => sum + (c.buffalo_qty || 0), 0),
+    totalCowQty: customers.filter(c => c.status === 'active').reduce((sum, c) => sum + (c.cow_qty || 0), 0),
+    totalCurdQty: customers.filter(c => c.status === 'active').reduce((sum, c) => sum + (c.curd_qty || 0), 0),
+    totalDailyRevenue: customers.filter(c => c.status === 'active').reduce((sum, c) => sum + getDailyAmount(c), 0),
+    buffaloCustomers: customers.filter(c => (c.buffalo_qty || 0) > 0).length,
+    cowCustomers: customers.filter(c => (c.cow_qty || 0) > 0).length,
+    curdCustomers: customers.filter(c => (c.curd_qty || 0) > 0).length,
     morningCustomers: customers.filter(c => c.delivery_time === 'morning').length,
     eveningCustomers: customers.filter(c => c.delivery_time === 'evening').length,
     totalAdvanceBalance: customers.reduce((sum, c) => sum + (c.advance_balance || 0), 0),
     byArea: uniqueAreas.map(area => ({
       area,
       count: customers.filter(c => c.area === area).length,
-      quantity: customers.filter(c => c.area === area).reduce((sum, c) => sum + c.daily_quantity, 0)
+      amount: customers.filter(c => c.area === area).reduce((sum, c) => sum + getDailyAmount(c), 0)
     })).sort((a, b) => b.count - a.count)
   };
 
