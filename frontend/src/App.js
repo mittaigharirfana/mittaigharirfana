@@ -2491,19 +2491,23 @@ const SubscriptionManagePage = () => {
                     <TableRow key={customer.id} className={customer.status === 'paused' ? 'bg-yellow-50' : ''}>
                       <TableCell>
                         <div className="font-medium">{customer.name}</div>
-                        <div className="text-xs text-gray-500">{customer.area || customer.address.slice(0, 30)}...</div>
+                        <div className="text-xs text-gray-500">{customer.area}</div>
                       </TableCell>
                       <TableCell>
                         <div className="text-sm">{customer.phone}</div>
                         <a href={`https://wa.me/91${customer.phone}`} target="_blank" rel="noreferrer" className="text-xs text-green-600 hover:underline">WhatsApp</a>
                       </TableCell>
                       <TableCell>
-                        <div className="text-sm capitalize">{customer.milk_type} - {customer.daily_quantity}L</div>
-                        <div className="text-xs text-gray-500">{customer.delivery_time === 'morning' ? '🌅 7-9 AM' : '🌆 7-8 PM'}</div>
+                        <div className="text-xs space-y-0.5">
+                          {(customer.buffalo_qty || 0) > 0 && <div>🐃 Buffalo: {customer.buffalo_qty}L</div>}
+                          {(customer.cow_qty || 0) > 0 && <div>🐄 Cow: {customer.cow_qty}L</div>}
+                          {(customer.curd_qty || 0) > 0 && <div>🥣 Curd: {customer.curd_qty}L</div>}
+                        </div>
+                        <div className="text-xs text-gray-500 mt-1">{customer.delivery_time === 'morning' ? '🌅 7-9 AM' : '🌆 7-8 PM'}</div>
                       </TableCell>
                       <TableCell className="text-right">
-                        <div className="font-medium">₹{customer.daily_quantity * customer.price_per_liter}</div>
-                        <div className="text-xs text-gray-500">@₹{customer.price_per_liter}/L</div>
+                        <div className="font-medium">₹{getDailyAmount(customer)}</div>
+                        <div className="text-xs text-gray-500">/day</div>
                       </TableCell>
                       <TableCell className="text-right">
                         <span className={customer.advance_balance > 0 ? 'text-emerald-600 font-medium' : 'text-gray-400'}>
