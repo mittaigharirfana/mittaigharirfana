@@ -1210,14 +1210,23 @@ async def create_daily_delivery(
     if existing:
         raise HTTPException(status_code=400, detail="Delivery already exists for this date")
     
+    # Calculate amounts
+    buffalo_amt = delivery_data.buffalo_qty * customer.get("buffalo_price", 100)
+    cow_amt = delivery_data.cow_qty * customer.get("cow_price", 80)
+    curd_amt = delivery_data.curd_qty * customer.get("curd_price", 80)
+    
     delivery = DailyDelivery(
         customer_id=customer["id"],
         customer_name=customer["name"],
-        quantity=delivery_data.quantity,
-        price_per_liter=customer["price_per_liter"],
-        amount=delivery_data.quantity * customer["price_per_liter"],
+        buffalo_qty=delivery_data.buffalo_qty,
+        cow_qty=delivery_data.cow_qty,
+        curd_qty=delivery_data.curd_qty,
+        buffalo_amount=buffalo_amt,
+        cow_amount=cow_amt,
+        curd_amount=curd_amt,
+        total_amount=buffalo_amt + cow_amt + curd_amt,
         date=delivery_data.date,
-        delivery_time=customer["delivery_time"],
+        delivery_time=customer.get("delivery_time", "morning"),
         notes=delivery_data.notes
     )
     await db.daily_deliveries.insert_one(delivery.model_dump())
