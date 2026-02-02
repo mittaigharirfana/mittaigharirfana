@@ -1315,8 +1315,11 @@ async def generate_monthly_bills(
         if not deliveries:
             continue
         
-        total_quantity = sum(d["quantity"] for d in deliveries)
-        total_amount = sum(d["amount"] for d in deliveries)
+        # Calculate totals for each product
+        buffalo_total = sum(d.get("buffalo_qty", 0) for d in deliveries)
+        cow_total = sum(d.get("cow_qty", 0) for d in deliveries)
+        curd_total = sum(d.get("curd_qty", 0) for d in deliveries)
+        total_amount = sum(d.get("total_amount", 0) for d in deliveries)
         
         # Check advance balance
         advance_used = min(customer.get("advance_balance", 0), total_amount)
@@ -1327,7 +1330,9 @@ async def generate_monthly_bills(
             customer_name=customer["name"],
             month=month,
             total_deliveries=len(deliveries),
-            total_quantity=total_quantity,
+            buffalo_total=buffalo_total,
+            cow_total=cow_total,
+            curd_total=curd_total,
             total_amount=total_amount,
             advance_used=advance_used,
             final_amount=final_amount,
