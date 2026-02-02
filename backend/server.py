@@ -1352,6 +1352,9 @@ async def generate_monthly_bills(
         buffalo_total = sum(d.get("buffalo_qty", 0) for d in deliveries)
         cow_total = sum(d.get("cow_qty", 0) for d in deliveries)
         curd_total = sum(d.get("curd_qty", 0) for d in deliveries)
+        vijaya_toned_total = sum(d.get("vijaya_toned_qty", 0) for d in deliveries)
+        vijaya_standard_total = sum(d.get("vijaya_standard_qty", 0) for d in deliveries)
+        vijaya_gold_total = sum(d.get("vijaya_gold_qty", 0) for d in deliveries)
         total_amount = sum(d.get("total_amount", 0) for d in deliveries)
         
         # Check advance balance
@@ -1366,6 +1369,9 @@ async def generate_monthly_bills(
             buffalo_total=buffalo_total,
             cow_total=cow_total,
             curd_total=curd_total,
+            vijaya_toned_total=vijaya_toned_total,
+            vijaya_standard_total=vijaya_standard_total,
+            vijaya_gold_total=vijaya_gold_total,
             total_amount=total_amount,
             advance_used=advance_used,
             final_amount=final_amount,
