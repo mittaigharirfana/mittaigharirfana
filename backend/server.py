@@ -1238,10 +1238,15 @@ async def create_daily_delivery(
     if existing:
         raise HTTPException(status_code=400, detail="Delivery already exists for this date")
     
-    # Calculate amounts
-    buffalo_amt = delivery_data.buffalo_qty * customer.get("buffalo_price", 100)
-    cow_amt = delivery_data.cow_qty * customer.get("cow_price", 80)
-    curd_amt = delivery_data.curd_qty * customer.get("curd_price", 80)
+    # Calculate total amount
+    total_amt = (
+        delivery_data.buffalo_qty * customer.get("buffalo_price", 100) +
+        delivery_data.cow_qty * customer.get("cow_price", 100) +
+        delivery_data.curd_qty * customer.get("curd_price", 120) +
+        delivery_data.vijaya_toned_qty * customer.get("vijaya_toned_price", 60) +
+        delivery_data.vijaya_standard_qty * customer.get("vijaya_standard_price", 64) +
+        delivery_data.vijaya_gold_qty * customer.get("vijaya_gold_price", 78)
+    )
     
     delivery = DailyDelivery(
         customer_id=customer["id"],
@@ -1249,10 +1254,10 @@ async def create_daily_delivery(
         buffalo_qty=delivery_data.buffalo_qty,
         cow_qty=delivery_data.cow_qty,
         curd_qty=delivery_data.curd_qty,
-        buffalo_amount=buffalo_amt,
-        cow_amount=cow_amt,
-        curd_amount=curd_amt,
-        total_amount=buffalo_amt + cow_amt + curd_amt,
+        vijaya_toned_qty=delivery_data.vijaya_toned_qty,
+        vijaya_standard_qty=delivery_data.vijaya_standard_qty,
+        vijaya_gold_qty=delivery_data.vijaya_gold_qty,
+        total_amount=total_amt,
         date=delivery_data.date,
         delivery_time=customer.get("delivery_time", "morning"),
         notes=delivery_data.notes
