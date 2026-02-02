@@ -2405,13 +2405,14 @@ const SubscriptionManagePage = () => {
       </div>
 
       {/* Enhanced Summary Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-6 gap-4">
-        <Card><CardContent className="p-4"><p className="text-sm text-gray-500">Total Customers</p><p className="text-2xl font-bold">{summary.total_customers || 0}</p></CardContent></Card>
-        <Card className="border-emerald-300"><CardContent className="p-4"><p className="text-sm text-gray-500">Active</p><p className="text-2xl font-bold text-emerald-600">{summary.active_customers || 0}</p></CardContent></Card>
-        <Card><CardContent className="p-4"><p className="text-sm text-gray-500">Daily Quantity</p><p className="text-2xl font-bold text-blue-600">{analytics.totalDailyQuantity}L</p></CardContent></Card>
+      <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-4">
+        <Card><CardContent className="p-4"><p className="text-sm text-gray-500">Customers</p><p className="text-2xl font-bold">{summary.total_customers || 0}</p><p className="text-xs text-emerald-600">{summary.active_customers || 0} active</p></CardContent></Card>
+        <Card><CardContent className="p-4"><p className="text-sm text-gray-500">🐃 Buffalo</p><p className="text-2xl font-bold text-blue-600">{analytics.totalBuffaloQty}L</p><p className="text-xs text-gray-500">/day</p></CardContent></Card>
+        <Card><CardContent className="p-4"><p className="text-sm text-gray-500">🐄 Cow</p><p className="text-2xl font-bold text-emerald-600">{analytics.totalCowQty}L</p><p className="text-xs text-gray-500">/day</p></CardContent></Card>
+        <Card><CardContent className="p-4"><p className="text-sm text-gray-500">🥣 Curd</p><p className="text-2xl font-bold text-orange-600">{analytics.totalCurdQty}L</p><p className="text-xs text-gray-500">/day</p></CardContent></Card>
         <Card><CardContent className="p-4"><p className="text-sm text-gray-500">Daily Revenue</p><p className="text-2xl font-bold text-emerald-600">₹{analytics.totalDailyRevenue.toLocaleString()}</p></CardContent></Card>
-        <Card><CardContent className="p-4"><p className="text-sm text-gray-500">Advance Balance</p><p className="text-2xl font-bold text-purple-600">₹{analytics.totalAdvanceBalance.toLocaleString()}</p></CardContent></Card>
-        <Card className="border-red-300"><CardContent className="p-4"><p className="text-sm text-gray-500">Pending Amount</p><p className="text-2xl font-bold text-red-600">₹{summary.pending_amount?.toLocaleString() || 0}</p></CardContent></Card>
+        <Card><CardContent className="p-4"><p className="text-sm text-gray-500">Advance</p><p className="text-2xl font-bold text-purple-600">₹{analytics.totalAdvanceBalance.toLocaleString()}</p></CardContent></Card>
+        <Card className="border-red-300"><CardContent className="p-4"><p className="text-sm text-gray-500">Pending</p><p className="text-2xl font-bold text-red-600">₹{summary.pending_amount?.toLocaleString() || 0}</p></CardContent></Card>
       </div>
 
       {/* Tabs */}
