@@ -2024,8 +2024,10 @@ const SubscriptionManagePage = () => {
   const [filterTime, setFilterTime] = useState('all');
   const [sortBy, setSortBy] = useState('name');
   const [formData, setFormData] = useState({
-    name: '', phone: '', address: '', area: '', milk_type: 'buffalo',
-    daily_quantity: '1', delivery_time: 'morning', price_per_liter: '100',
+    name: '', phone: '', address: '', area: '',
+    buffalo_qty: '0', cow_qty: '0', curd_qty: '0',
+    buffalo_price: '100', cow_price: '80', curd_price: '80',
+    delivery_time: 'morning',
     start_date: new Date().toISOString().split('T')[0], notes: ''
   });
 
