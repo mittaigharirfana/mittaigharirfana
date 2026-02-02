@@ -2143,8 +2143,8 @@ const SubscriptionManagePage = () => {
   };
 
   const exportToCSV = () => {
-    const headers = ['Name', 'Phone', 'Address', 'Area', 'Milk Type', 'Qty (L)', 'Time', 'Price/L', 'Status', 'Advance'];
-    const rows = customers.map(c => [c.name, c.phone, c.address, c.area || '', c.milk_type, c.daily_quantity, c.delivery_time, c.price_per_liter, c.status, c.advance_balance || 0]);
+    const headers = ['Name', 'Phone', 'Area', 'Buffalo (L)', 'Cow (L)', 'Curd (L)', 'Buffalo ₹', 'Cow ₹', 'Curd ₹', 'Time', 'Status', 'Advance'];
+    const rows = customers.map(c => [c.name, c.phone, c.area || '', c.buffalo_qty || 0, c.cow_qty || 0, c.curd_qty || 0, c.buffalo_price || 100, c.cow_price || 80, c.curd_price || 80, c.delivery_time, c.status, c.advance_balance || 0]);
     const csv = [headers.join(','), ...rows.map(r => r.map(v => `"${v}"`).join(','))].join('\n');
     const blob = new Blob([csv], { type: 'text/csv' });
     const url = URL.createObjectURL(blob);
