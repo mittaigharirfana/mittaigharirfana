@@ -189,10 +189,15 @@ class RegularCustomerCreate(BaseModel):
     phone: str
     address: Optional[str] = None
     area: str  # Required - for route planning
-    milk_type: str = "buffalo"  # buffalo, cow
-    daily_quantity: float = 1.0  # in liters
+    # Product quantities (in liters)
+    buffalo_qty: float = 0  # Buffalo milk quantity
+    cow_qty: float = 0  # Cow milk quantity
+    curd_qty: float = 0  # Curd quantity
+    # Prices per liter/kg
+    buffalo_price: float = 100.0
+    cow_price: float = 80.0
+    curd_price: float = 80.0
     delivery_time: str = "morning"  # morning (7-9am), evening (7-8pm)
-    price_per_liter: float = 100.0
     start_date: str
     notes: Optional[str] = None
 
@@ -201,10 +206,13 @@ class RegularCustomerUpdate(BaseModel):
     phone: Optional[str] = None
     address: Optional[str] = None
     area: Optional[str] = None
-    milk_type: Optional[str] = None
-    daily_quantity: Optional[float] = None
+    buffalo_qty: Optional[float] = None
+    cow_qty: Optional[float] = None
+    curd_qty: Optional[float] = None
+    buffalo_price: Optional[float] = None
+    cow_price: Optional[float] = None
+    curd_price: Optional[float] = None
     delivery_time: Optional[str] = None
-    price_per_liter: Optional[float] = None
     status: Optional[str] = None
     notes: Optional[str] = None
 
@@ -215,10 +223,13 @@ class RegularCustomer(BaseModel):
     phone: str
     address: Optional[str] = None
     area: str  # Required
-    milk_type: str = "buffalo"
-    daily_quantity: float = 1.0
+    buffalo_qty: float = 0
+    cow_qty: float = 0
+    curd_qty: float = 0
+    buffalo_price: float = 100.0
+    cow_price: float = 80.0
+    curd_price: float = 80.0
     delivery_time: str = "morning"
-    price_per_liter: float = 100.0
     start_date: str
     status: str = "active"  # active, paused, cancelled
     notes: Optional[str] = None
