@@ -2534,11 +2534,17 @@ const SubscriptionManagePage = () => {
                       </TableCell>
                       <TableCell>
                         <div className="text-xs space-y-0.5">
-                          {(customer.buffalo_qty || 0) > 0 && <div>🐃 Buffalo: {customer.buffalo_qty}L</div>}
-                          {(customer.cow_qty || 0) > 0 && <div>🐄 Cow: {customer.cow_qty}L</div>}
-                          {(customer.curd_qty || 0) > 0 && <div>🥣 Curd: {customer.curd_qty}L</div>}
+                          {(customer.buffalo_qty || 0) > 0 && <span className="inline-block bg-blue-100 px-1 rounded mr-1">🐃{customer.buffalo_qty}L</span>}
+                          {(customer.cow_qty || 0) > 0 && <span className="inline-block bg-green-100 px-1 rounded mr-1">🐄{customer.cow_qty}L</span>}
+                          {(customer.curd_qty || 0) > 0 && <span className="inline-block bg-yellow-100 px-1 rounded mr-1">🥣{customer.curd_qty}L</span>}
+                          {(customer.vijaya_toned_qty || 0) > 0 && <span className="inline-block bg-purple-100 px-1 rounded mr-1">VT{customer.vijaya_toned_qty}L</span>}
+                          {(customer.vijaya_standard_qty || 0) > 0 && <span className="inline-block bg-pink-100 px-1 rounded mr-1">VS{customer.vijaya_standard_qty}L</span>}
+                          {(customer.vijaya_gold_qty || 0) > 0 && <span className="inline-block bg-amber-100 px-1 rounded mr-1">VG{customer.vijaya_gold_qty}L</span>}
                         </div>
-                        <div className="text-xs text-gray-500 mt-1">{customer.delivery_time === 'morning' ? '🌅 7-9 AM' : '🌆 7-8 PM'}</div>
+                        <div className="text-xs text-gray-500 mt-1">
+                          {customer.delivery_time === 'morning' ? '🌅' : '🌆'} 
+                          {customer.delivery_frequency === 'daily' ? ' Daily' : customer.delivery_frequency === 'alternate' ? ' Alt' : ' Weekly'}
+                        </div>
                       </TableCell>
                       <TableCell className="text-right">
                         <div className="font-medium">₹{getDailyAmount(customer)}</div>
