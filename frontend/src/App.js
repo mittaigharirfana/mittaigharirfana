@@ -2394,7 +2394,6 @@ const SubscriptionManagePage = () => {
                       <SelectContent><SelectItem value="morning">🌅 Morning (7-9 AM)</SelectItem><SelectItem value="evening">🌆 Evening (7-8 PM)</SelectItem></SelectContent>
                     </Select>
                   </div>
-                  <div><Label>Price per Liter (₹)</Label><Input type="number" value={formData.price_per_liter} onChange={e => setFormData({...formData, price_per_liter: e.target.value})} required /></div>
                   <div><Label>Start Date</Label><Input type="date" value={formData.start_date} onChange={e => setFormData({...formData, start_date: e.target.value})} required /></div>
                   <div className="col-span-2"><Label>Notes</Label><Textarea value={formData.notes} onChange={e => setFormData({...formData, notes: e.target.value})} placeholder="Any special instructions..." /></div>
                 </div>
