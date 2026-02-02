@@ -2065,9 +2065,15 @@ const SubscriptionManagePage = () => {
         buffalo_qty: parseFloat(formData.buffalo_qty) || 0, 
         cow_qty: parseFloat(formData.cow_qty) || 0, 
         curd_qty: parseFloat(formData.curd_qty) || 0,
+        vijaya_toned_qty: parseFloat(formData.vijaya_toned_qty) || 0,
+        vijaya_standard_qty: parseFloat(formData.vijaya_standard_qty) || 0,
+        vijaya_gold_qty: parseFloat(formData.vijaya_gold_qty) || 0,
         buffalo_price: parseFloat(formData.buffalo_price) || 100,
-        cow_price: parseFloat(formData.cow_price) || 80,
-        curd_price: parseFloat(formData.curd_price) || 80
+        cow_price: parseFloat(formData.cow_price) || 100,
+        curd_price: parseFloat(formData.curd_price) || 120,
+        vijaya_toned_price: parseFloat(formData.vijaya_toned_price) || 60,
+        vijaya_standard_price: parseFloat(formData.vijaya_standard_price) || 64,
+        vijaya_gold_price: parseFloat(formData.vijaya_gold_price) || 78
       };
       if (editingCustomer) {
         await axios.put(`${API}/regular-customers/${editingCustomer.id}`, data);
