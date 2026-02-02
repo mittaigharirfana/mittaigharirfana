@@ -190,13 +190,19 @@ class RegularCustomerCreate(BaseModel):
     address: Optional[str] = None
     area: str  # Required - for route planning
     # Product quantities (in liters)
-    buffalo_qty: float = 0  # Buffalo milk quantity
-    cow_qty: float = 0  # Cow milk quantity
-    curd_qty: float = 0  # Curd quantity
-    # Prices per liter/kg
+    buffalo_qty: float = 0
+    cow_qty: float = 0
+    curd_qty: float = 0
+    vijaya_toned_qty: float = 0
+    vijaya_standard_qty: float = 0
+    vijaya_gold_qty: float = 0
+    # Prices per liter
     buffalo_price: float = 100.0
-    cow_price: float = 80.0
-    curd_price: float = 80.0
+    cow_price: float = 100.0
+    curd_price: float = 120.0
+    vijaya_toned_price: float = 60.0
+    vijaya_standard_price: float = 64.0
+    vijaya_gold_price: float = 78.0
     delivery_time: str = "morning"  # morning (7-9am), evening (7-8pm)
     start_date: str
     notes: Optional[str] = None
@@ -209,9 +215,15 @@ class RegularCustomerUpdate(BaseModel):
     buffalo_qty: Optional[float] = None
     cow_qty: Optional[float] = None
     curd_qty: Optional[float] = None
+    vijaya_toned_qty: Optional[float] = None
+    vijaya_standard_qty: Optional[float] = None
+    vijaya_gold_qty: Optional[float] = None
     buffalo_price: Optional[float] = None
     cow_price: Optional[float] = None
     curd_price: Optional[float] = None
+    vijaya_toned_price: Optional[float] = None
+    vijaya_standard_price: Optional[float] = None
+    vijaya_gold_price: Optional[float] = None
     delivery_time: Optional[str] = None
     status: Optional[str] = None
     notes: Optional[str] = None
@@ -226,9 +238,15 @@ class RegularCustomer(BaseModel):
     buffalo_qty: float = 0
     cow_qty: float = 0
     curd_qty: float = 0
+    vijaya_toned_qty: float = 0
+    vijaya_standard_qty: float = 0
+    vijaya_gold_qty: float = 0
     buffalo_price: float = 100.0
-    cow_price: float = 80.0
-    curd_price: float = 80.0
+    cow_price: float = 100.0
+    curd_price: float = 120.0
+    vijaya_toned_price: float = 60.0
+    vijaya_standard_price: float = 64.0
+    vijaya_gold_price: float = 78.0
     delivery_time: str = "morning"
     start_date: str
     status: str = "active"  # active, paused, cancelled
