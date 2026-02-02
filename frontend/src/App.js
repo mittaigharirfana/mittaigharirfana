@@ -2587,21 +2587,22 @@ const SubscriptionManagePage = () => {
           <Card>
             <CardContent className="p-0">
               <Table>
-                <TableHeader><TableRow><TableHead>Customer</TableHead><TableHead className="text-center">Deliveries</TableHead><TableHead className="text-right">Quantity</TableHead><TableHead className="text-right">Amount</TableHead><TableHead className="text-right">Advance Used</TableHead><TableHead className="text-right">Final</TableHead><TableHead>Status</TableHead><TableHead>Actions</TableHead></TableRow></TableHeader>
+                <TableHeader><TableRow><TableHead>Customer</TableHead><TableHead className="text-center">Days</TableHead><TableHead className="text-right">🐃</TableHead><TableHead className="text-right">🐄</TableHead><TableHead className="text-right">🥣</TableHead><TableHead className="text-right">Amount</TableHead><TableHead className="text-right">Final</TableHead><TableHead>Status</TableHead><TableHead>Actions</TableHead></TableRow></TableHeader>
                 <TableBody>
-                  {bills.length === 0 ? <TableRow><TableCell colSpan={8} className="text-center py-8 text-gray-500">No bills for this month. Click "Generate Bills" to create.</TableCell></TableRow> :
+                  {bills.length === 0 ? <TableRow><TableCell colSpan={9} className="text-center py-8 text-gray-500">No bills for this month. Click "Generate Bills" to create.</TableCell></TableRow> :
                   bills.map(bill => (
                     <TableRow key={bill.id} className={bill.payment_status === 'pending' ? 'bg-red-50' : bill.payment_status === 'partial' ? 'bg-yellow-50' : ''}>
                       <TableCell className="font-medium">{bill.customer_name}</TableCell>
                       <TableCell className="text-center">{bill.total_deliveries}</TableCell>
-                      <TableCell className="text-right">{bill.total_quantity}L</TableCell>
+                      <TableCell className="text-right">{bill.buffalo_total || 0}L</TableCell>
+                      <TableCell className="text-right">{bill.cow_total || 0}L</TableCell>
+                      <TableCell className="text-right">{bill.curd_total || 0}L</TableCell>
                       <TableCell className="text-right">₹{bill.total_amount}</TableCell>
-                      <TableCell className="text-right text-emerald-600">{bill.advance_used > 0 ? `-₹${bill.advance_used}` : '-'}</TableCell>
                       <TableCell className="text-right font-bold">₹{bill.final_amount}</TableCell>
                       <TableCell>
                         <Badge variant={bill.payment_status === 'paid' ? 'default' : bill.payment_status === 'partial' ? 'secondary' : 'destructive'} 
                                className={bill.payment_status === 'paid' ? 'bg-emerald-600' : ''}>
-                          {bill.payment_status} {bill.amount_paid > 0 && bill.payment_status !== 'paid' && `(₹${bill.amount_paid})`}
+                          {bill.payment_status}
                         </Badge>
                       </TableCell>
                       <TableCell>
