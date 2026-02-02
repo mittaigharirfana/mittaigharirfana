@@ -1188,11 +1188,15 @@ async def mark_all_deliveries(
         if existing:
             continue
         
-        # Calculate amounts for each product
-        buffalo_amt = customer.get("buffalo_qty", 0) * customer.get("buffalo_price", 100)
-        cow_amt = customer.get("cow_qty", 0) * customer.get("cow_price", 80)
-        curd_amt = customer.get("curd_qty", 0) * customer.get("curd_price", 80)
-        total_amt = buffalo_amt + cow_amt + curd_amt
+        # Calculate total amount for all products
+        total_amt = (
+            customer.get("buffalo_qty", 0) * customer.get("buffalo_price", 100) +
+            customer.get("cow_qty", 0) * customer.get("cow_price", 100) +
+            customer.get("curd_qty", 0) * customer.get("curd_price", 120) +
+            customer.get("vijaya_toned_qty", 0) * customer.get("vijaya_toned_price", 60) +
+            customer.get("vijaya_standard_qty", 0) * customer.get("vijaya_standard_price", 64) +
+            customer.get("vijaya_gold_qty", 0) * customer.get("vijaya_gold_price", 78)
+        )
         
         # Skip if no products ordered
         if total_amt == 0:
@@ -1204,9 +1208,9 @@ async def mark_all_deliveries(
             buffalo_qty=customer.get("buffalo_qty", 0),
             cow_qty=customer.get("cow_qty", 0),
             curd_qty=customer.get("curd_qty", 0),
-            buffalo_amount=buffalo_amt,
-            cow_amount=cow_amt,
-            curd_amount=curd_amt,
+            vijaya_toned_qty=customer.get("vijaya_toned_qty", 0),
+            vijaya_standard_qty=customer.get("vijaya_standard_qty", 0),
+            vijaya_gold_qty=customer.get("vijaya_gold_qty", 0),
             total_amount=total_amt,
             date=date,
             delivery_time=customer.get("delivery_time", "morning"),
