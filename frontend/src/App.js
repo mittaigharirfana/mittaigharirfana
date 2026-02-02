@@ -2087,7 +2087,21 @@ const SubscriptionManagePage = () => {
 
   const editCustomer = (customer) => {
     setEditingCustomer(customer);
-    setFormData({ name: customer.name, phone: customer.phone, address: customer.address, area: customer.area || '', milk_type: customer.milk_type, daily_quantity: customer.daily_quantity.toString(), delivery_time: customer.delivery_time, price_per_liter: customer.price_per_liter.toString(), start_date: customer.start_date, notes: customer.notes || '' });
+    setFormData({ 
+      name: customer.name, 
+      phone: customer.phone, 
+      address: customer.address || '', 
+      area: customer.area || '', 
+      buffalo_qty: (customer.buffalo_qty || 0).toString(), 
+      cow_qty: (customer.cow_qty || 0).toString(), 
+      curd_qty: (customer.curd_qty || 0).toString(),
+      buffalo_price: (customer.buffalo_price || 100).toString(),
+      cow_price: (customer.cow_price || 80).toString(),
+      curd_price: (customer.curd_price || 80).toString(),
+      delivery_time: customer.delivery_time, 
+      start_date: customer.start_date, 
+      notes: customer.notes || '' 
+    });
     setDialogOpen(true);
   };
 
