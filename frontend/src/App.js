@@ -2190,19 +2190,25 @@ const SubscriptionManagePage = () => {
   // Calculate analytics
   const getDailyAmount = (c) => {
     return (c.buffalo_qty || 0) * (c.buffalo_price || 100) + 
-           (c.cow_qty || 0) * (c.cow_price || 80) + 
-           (c.curd_qty || 0) * (c.curd_price || 80);
+           (c.cow_qty || 0) * (c.cow_price || 100) + 
+           (c.curd_qty || 0) * (c.curd_price || 120) +
+           (c.vijaya_toned_qty || 0) * (c.vijaya_toned_price || 60) +
+           (c.vijaya_standard_qty || 0) * (c.vijaya_standard_price || 64) +
+           (c.vijaya_gold_qty || 0) * (c.vijaya_gold_price || 78);
   };
-  const getTotalQty = (c) => (c.buffalo_qty || 0) + (c.cow_qty || 0) + (c.curd_qty || 0);
+  const getTotalQty = (c) => (c.buffalo_qty || 0) + (c.cow_qty || 0) + (c.curd_qty || 0) + (c.vijaya_toned_qty || 0) + (c.vijaya_standard_qty || 0) + (c.vijaya_gold_qty || 0);
   
   const analytics = {
     totalBuffaloQty: customers.filter(c => c.status === 'active').reduce((sum, c) => sum + (c.buffalo_qty || 0), 0),
     totalCowQty: customers.filter(c => c.status === 'active').reduce((sum, c) => sum + (c.cow_qty || 0), 0),
     totalCurdQty: customers.filter(c => c.status === 'active').reduce((sum, c) => sum + (c.curd_qty || 0), 0),
+    totalVijayaTonedQty: customers.filter(c => c.status === 'active').reduce((sum, c) => sum + (c.vijaya_toned_qty || 0), 0),
+    totalVijayaStdQty: customers.filter(c => c.status === 'active').reduce((sum, c) => sum + (c.vijaya_standard_qty || 0), 0),
+    totalVijayaGoldQty: customers.filter(c => c.status === 'active').reduce((sum, c) => sum + (c.vijaya_gold_qty || 0), 0),
     totalDailyRevenue: customers.filter(c => c.status === 'active').reduce((sum, c) => sum + getDailyAmount(c), 0),
-    buffaloCustomers: customers.filter(c => (c.buffalo_qty || 0) > 0).length,
-    cowCustomers: customers.filter(c => (c.cow_qty || 0) > 0).length,
-    curdCustomers: customers.filter(c => (c.curd_qty || 0) > 0).length,
+    dailyCustomers: customers.filter(c => c.delivery_frequency === 'daily').length,
+    alternateCustomers: customers.filter(c => c.delivery_frequency === 'alternate').length,
+    weeklyCustomers: customers.filter(c => c.delivery_frequency === 'weekly').length,
     morningCustomers: customers.filter(c => c.delivery_time === 'morning').length,
     eveningCustomers: customers.filter(c => c.delivery_time === 'evening').length,
     totalAdvanceBalance: customers.reduce((sum, c) => sum + (c.advance_balance || 0), 0),
