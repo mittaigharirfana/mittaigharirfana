@@ -1177,11 +1177,20 @@ async def mark_all_deliveries(
     date: str,
     current_user: dict = Depends(get_current_user)
 ):
-    """Mark deliveries for all active customers for a specific date"""
+    """Mark deliveries for all active customers for a specific date based on their frequency"""
+    from datetime import datetime as dt
+    
     # Get all active customers
     customers = await db.regular_customers.find({"status": "active"}, {"_id": 0}).to_list(1000)
     
+    # Parse the date
+    delivery_date = dt.strptime(date, "%Y-%m-%d")
+    day_of_week = delivery_date.weekday()  # 0=Monday, 6=Sunday
+    day_of_month = delivery_date.day
+    
     deliveries_created = 0
+    skipped_frequency = 0
+    
     for customer in customers:
         # Check if delivery already exists for this date
         existing = await db.daily_deliveries.find_one({
@@ -1190,6 +1199,20 @@ async def mark_all_deliveries(
         })
         if existing:
             continue
+        
+        # Check delivery frequency
+        frequency = customer.get("delivery_frequency", "daily")
+        
+        if frequency == "alternate":
+            # Deliver on odd days (1, 3, 5, 7...) 
+            if day_of_month % 2 == 0:
+                skipped_frequency += 1
+                continue
+        elif frequency == "weekly":
+            # Deliver only on Sundays (weekday 6)
+            if day_of_week != 6:
+                skipped_frequency += 1
+                continue
         
         # Calculate total amount for all products
         total_amt = (
@@ -1222,7 +1245,11 @@ async def mark_all_deliveries(
         await db.daily_deliveries.insert_one(delivery.model_dump())
         deliveries_created += 1
     
-    return {"message": f"Marked {deliveries_created} deliveries for {date}", "count": deliveries_created}
+    return {
+        "message": f"Marked {deliveries_created} deliveries for {date}" + (f" ({skipped_frequency} skipped due to frequency)" if skipped_frequency > 0 else ""),
+        "count": deliveries_created,
+        "skipped": skipped_frequency
+    }
 
 @api_router.post("/daily-deliveries")
 async def create_daily_delivery(
