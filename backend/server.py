@@ -187,8 +187,8 @@ class SubscriptionPlan(BaseModel):
 class RegularCustomerCreate(BaseModel):
     name: str
     phone: str
-    address: str
-    area: Optional[str] = None
+    address: Optional[str] = None
+    area: str  # Required - for route planning
     milk_type: str = "buffalo"  # buffalo, cow
     daily_quantity: float = 1.0  # in liters
     delivery_time: str = "morning"  # morning (7-9am), evening (7-8pm)
@@ -213,8 +213,8 @@ class RegularCustomer(BaseModel):
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
     name: str
     phone: str
-    address: str
-    area: Optional[str] = None
+    address: Optional[str] = None
+    area: str  # Required
     milk_type: str = "buffalo"
     daily_quantity: float = 1.0
     delivery_time: str = "morning"
